@@ -9,6 +9,9 @@ export const idr = (n) => "Rp " + Number(n).toLocaleString("id-ID");
 // Holds the logged-in user for the current request, so every page's nav knows who is signed in.
 export const requestContext = new AsyncLocalStorage();
 
+// Links Midtrans (and buyers) look for on every page.
+export const LEGAL_LINKS = [["/harga", "Harga"], ["/syarat", "Syarat &amp; Ketentuan"], ["/privasi", "Kebijakan Privasi"], ["/refund", "Kebijakan Refund"], ["/kontak", "Kontak"]];
+
 const LOGO = `<svg style="display:block;height:auto" role="img" aria-label="Kliva" width="88" height="33" viewBox="0 0 420 160" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="happ" x1="226" y1="128" x2="308" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0.00" stop-color="#FF8FD0"></stop><stop offset="0.25" stop-color="#B69CFF"></stop><stop offset="0.50" stop-color="#6FD6FF"></stop><stop offset="0.75" stop-color="#7DFFCF"></stop><stop offset="1.00" stop-color="#FFF19A"></stop></linearGradient><linearGradient id="dapp" x1="170" y1="18" x2="206" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0.00" stop-color="#FF8FD0"></stop><stop offset="0.25" stop-color="#B69CFF"></stop><stop offset="0.50" stop-color="#6FD6FF"></stop><stop offset="0.75" stop-color="#7DFFCF"></stop><stop offset="1.00" stop-color="#FFF19A"></stop></linearGradient></defs><g stroke="#F5F4FA" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"><path d="M40 22 V130"></path><path d="M44 100 L98 60"></path><path d="M66 86 L102 130"></path><path d="M145 22 V130"></path><path d="M188 80 V130"></path><circle cx="362" cy="102" r="28"></circle><path d="M390 76 V130"></path></g><path d="M228 96 L254 128 L306 52" stroke="url(#happ)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="188" cy="34" r="18" fill="url(#dapp)"></circle><circle cx="188" cy="34" r="5" fill="#060609"></circle><circle cx="188" cy="34" r="11" stroke="#060609" stroke-opacity="0.25" stroke-width="1.5"></circle></svg>`;
 
 const CSS = `
@@ -78,7 +81,8 @@ th{font-size:11px;font-weight:500;color:var(--dim)}
 audio{width:100%;height:40px;border-radius:99px;color-scheme:dark}
 code{font-family:"Geist Mono",monospace;font-size:.9em;color:var(--fgs)}
 footer.site{font-size:12px;max-width:1100px;margin:0 auto;padding:30px max(5vw,18px) 40px;border-top:1px solid var(--line);color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
-footer.site a{color:var(--dim)}
+footer.site a{color:var(--dim)}footer.site .legal a{margin-left:16px}footer.site .legal{text-align:right}
+.prose h2{font-size:20px;margin:28px 0 6px}.prose li{margin:4px 0}
 /* custom requests: inbox, chat, offer cards */
 .badge{font:700 10.5px Geist,sans-serif;font-style:normal;background:var(--pink);color:#0b0a12;border-radius:99px;padding:1px 6px;vertical-align:1px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;padding:7px 13px;border-radius:99px;border:1px solid rgba(255,255,255,.2);color:var(--fgs);cursor:pointer}
@@ -121,12 +125,12 @@ const navHtml = (user, on, unread = 0) => `<nav class="top"><div class="in"><a c
   ${user ? `<a href="/requests" class="${on === "messages" ? "on" : ""}">Messages${unread ? ` <i class="badge" aria-label="${unread} unread">${unread}</i>` : ""}</a><a href="/dashboard" class="${on === "dashboard" ? "on" : ""}">Dashboard</a><form method="post" action="/logout"><button>Log out</button></form>`
     : `<a href="/login" class="${on === "login" ? "on" : ""}">Log in</a><a class="btn sm" href="/signup">Sign up</a>`}</div></div></nav>`;
 
-// opts: { on: active nav item, wide: wider main column for grids }
-export const page = (title, body, opts = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
+// opts: { on: active nav item, wide: wider main column for grids, lang } or just a language code ("id").
+export const page = (title, body, opts = {}) => { if (typeof opts === "string") opts = { lang: opts }; return `<!doctype html><html lang="${opts.lang || "en"}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#060609"><title>${esc(title)} · Kliva</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>${CSS}</style></head><body><div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 ${navHtml(requestContext.getStore()?.user, opts.on, requestContext.getStore()?.unread)}<main${opts.wide ? ' class="wide"' : ""}>${body}</main>
-<footer class="site mono"><span>Music licensing for ads and creators</span><span><a href="/verify">Verify a licence</a></span></footer></body></html>`;
+<footer class="site mono"><span>Music licensing for ads and creators</span><span class="legal"><a href="/verify">Verify a licence</a>${LEGAL_LINKS.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</span></footer></body></html>`; };
 
 export const notFound = (what = "Page") => page("Not found", `<h1>${esc(what)} not found</h1><p class="mut"><a href="/">Back to Kliva</a></p>`);

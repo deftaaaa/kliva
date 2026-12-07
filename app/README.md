@@ -54,3 +54,17 @@ Notifications are checked with `SHA512(order_id + status_code + gross_amount + S
 - `/admin/payouts?token=…`: what each artist is owed, their payout details, and a form to record a transfer (the artist gets an email).
 - Emails go through Resend when `RESEND_API_KEY` is set, otherwise to the log.
 - Music pages: `/artists/:id` public artist profile (photo, bio, city, links, verified badge, songs), song pages with cover art and credits (performer, writer, producer), catalog with cover tiles and a shared bottom player. Songs without cover art get generated holographic art. `/admin/artists?token=…` verifies artists.
+
+## Custom requests (chat + quote)
+
+Buyers can ask an artist for a custom version of a song (cut to length, no vocals, new lyrics, jingle) from the song page. Code: `src/custom.mjs`, tests: `test/custom.test.mjs`, design doc: https://claude.ai/artifact/HupJuXW8iFXdD3W6qVs4As
+
+1. Buyer sends a brief (`/songs/:id/request`). Nothing is charged. Artist gets an email and has 72 hours to reply.
+2. Artist and buyer chat at `/requests/:id`. Phone numbers, emails, chat-app links and @handles are hidden; other links too until payment.
+3. Artist sends an offer card: price, days, revisions, licence tier. A new offer replaces the old one. Offers last 7 days.
+4. Buyer pays through Midtrans (same checkout as fixed-price). The order has `kind = 'custom'`; the artist's 80% is **held** (not in their balance) and no licence is issued yet.
+5. Artist uploads a preview and a full-quality file (stored in `DATA_DIR/private`, never under `/media`). The buyer can only stream the preview.
+6. Buyer accepts, asks for a revision (up to the offer's count), or stays silent for 3 days (auto-accept). On acceptance the signed licence is issued (with the custom description and the file's SHA-256), the full file unlocks and the artist's share is released.
+7. Problems: the artist can cancel (buyer refunded), the buyer can cancel when the work is 3+ days late, and either side can open a dispute while the money is held. `/admin/requests?token=…` lists disputes (release, partial or full refund), refunds to send and reported messages.
+
+Refunds are recorded, not sent automatically: refund card, e-wallet and QRIS payments in the Midtrans dashboard; bank-transfer (VA) payments need a manual transfer. Artist settings are at `/dashboard/custom`. Commission (20%) and timers are in `CUSTOM` in `src/config.mjs`; only the 20% is decided, the rest are defaults.

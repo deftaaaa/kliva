@@ -192,7 +192,7 @@ nav.top .btn{min-height:42px;padding:0 18px;font-size:14px}
 <div class="tl" id="tl"><div class="rail"><i></i></div>
 <div class="stp"><span class="n">1</span><div><h3>Say what you need</h3><p>Describe the content, the mood and the length in plain words.</p></div><div class="vis glass"><span class="bub">30 second TikTok ad for a coffee brand, upbeat</span></div></div>
 <div class="stp"><span class="n">2</span><div><h3>Listen and pick</h3><p>You only see songs whose rights are already verified. Play a preview, pick one.</p></div><div class="vis glass"><div class="row"><span>Morning Groove</span><span class="ok">96% match</span></div><div class="row"><span>City Lights</span><span style="color:var(--fgs)">88% match</span></div></div></div>
-<div class="stp"><span class="n">3</span><div><h3>Pay the listed price</h3><p>Card, PayPal or an invoice for companies. You see the price before you pay.</p></div><div class="vis glass" style="flex-direction:row;align-items:center;gap:16px"><span class="qr" aria-hidden="true"></span><div><b style="font-family:Unbounded;font-size:18px">$19</b><p style="color:var(--fgs);margin:0">Small business · per month</p></div></div></div>
+<div class="stp"><span class="n">3</span><div><h3>Pay the listed price</h3><p>QRIS, GoPay or bank transfer (virtual account) through Midtrans. You see the price in Rupiah before you pay.</p></div><div class="vis glass" style="flex-direction:row;align-items:center;gap:16px"><span class="qr" aria-hidden="true"></span><div><b style="font-family:Unbounded;font-size:18px">Rp 149.000</b><p style="color:var(--fgs);margin:0">Creator · per song</p></div></div></div>
 <div class="stp"><span class="n">4</span><div><h3>Post it</h3><p>Your licence certificate arrives right away, with the usage type, territory and term written on it.</p></div><div class="vis glass"><div class="cert"><span class="mono" style="color:var(--fgs)">Licence · KLV-2027-000184</span><br><b>Officially licensed ✓</b></div></div></div>
 </div>
 </div>
@@ -223,7 +223,7 @@ nav.top .btn{min-height:42px;padding:0 18px;font-size:14px}
 </section>
 
 <style>
-.prices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:52px;perspective:900px}
+.prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:52px;perspective:900px}
 .card{padding:26px 22px;border-radius:28px;display:flex;flex-direction:column;gap:12px;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,1,.3,1);transform-style:preserve-3d;overflow:hidden}
 .card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at var(--mx,30%) var(--my,0%),rgba(255,255,255,.22),transparent 45%),linear-gradient(115deg,transparent 30%,rgba(255,143,208,.18) 42%,rgba(111,214,255,.18) 52%,rgba(125,255,207,.14) 60%,transparent 72%);background-size:100% 100%,250% 250%;background-position:0 0,var(--sx,100%) 0;mix-blend-mode:screen;transition:background-position .6s}
 .card .k{font:600 12px Geist,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--fgs)}
@@ -234,7 +234,7 @@ nav.top .btn{min-height:42px;padding:0 18px;font-size:14px}
 .card.best .tag{position:absolute;top:18px;right:18px;font:600 11px Geist,sans-serif;background:var(--holo);color:#0b0a12;border-radius:999px;padding:4px 10px}
 .offer{margin-top:28px;color:var(--fgs);font-size:15px}
 .offer b{color:var(--fg)}
-@media(max-width:1000px){.prices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.prices{grid-template-columns:1fr}}
 @media(max-width:560px){.prices{grid-template-columns:1fr}}
 </style>
 <section class="band" id="harga">
@@ -242,12 +242,11 @@ nav.top .btn{min-height:42px;padding:0 18px;font-size:14px}
 <span class="eyebrow mono rv">Pricing</span>
 <h2 class="h2 rv">Clear prices,<br><span class="holo">sized to you.</span></h2>
 <div class="prices" id="prices">
-<div class="card glass rv"><span class="k">Creator</span><p class="amt">$9<small>per month</small></p><p>Your own channels on every platform, unlimited downloads.</p><a class="btn" href="#daftar">Join</a></div>
-<div class="card glass hb best rv"><span class="tag">Popular</span><span class="k">Small business</span><p class="amt">$19<small>per month</small></p><p>Content and digital ads for your own business.</p><a class="btn h" href="#daftar">Join</a></div>
-<div class="card glass rv"><span class="k">Agency</span><p class="amt">$99<small>per month</small></p><p>Multiple clients and channels, paid ads included.</p><a class="btn" href="#daftar">Join</a></div>
-<div class="card glass rv"><span class="k">Campaign</span><p class="amt">$300–3,000<small>per song</small></p><p>Bigger songs for digital and TV, with our team handling the details.</p><a class="btn" href="#daftar">Talk to us</a></div>
+<div class="card glass rv"><span class="k">Creator</span><p class="amt">Rp 149.000<small>per song, one-time</small></p><p>Organic posts on your own channels. No paid ads.</p><a class="btn" href="/harga">Details</a></div>
+<div class="card glass hb best rv"><span class="tag">Popular</span><span class="k">Business</span><p class="amt">Rp 1.490.000<small>per song, 12 months</small></p><p>Organic and paid digital ads for one brand.</p><a class="btn h" href="/harga">Details</a></div>
+<div class="card glass rv"><span class="k">Campaign</span><p class="amt">Rp 4.990.000<small>per song, 12 months</small></p><p>One campaign across digital, OOH and in-store. No TV broadcast.</p><a class="btn" href="/harga">Details</a></div>
 </div>
-<p class="offer"><b>Early access:</b> the first 100 people on the waitlist get 50% off a yearly plan at launch. Prices may change before launch.</p>
+<p class="offer">All prices in Rupiah (IDR), paid once through Midtrans. See <a href="/syarat">Terms</a> and <a href="/refund">Refund policy</a>.</p>
 </div>
 </section>
 
@@ -327,6 +326,7 @@ details[open] summary::after{transform:rotate(45deg)}
 details p{padding:0 0 20px;color:var(--fgs);max-width:66ch}
 footer{padding:80px 0 34px;overflow:hidden}
 .big{font:800 clamp(120px,30vw,440px)/.8 Unbounded,sans-serif;letter-spacing:-.09em;margin-left:-.04em}
+.flinks a{color:inherit;margin-right:14px}
 .fbar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:28px;color:var(--dim)}
 </style>
 <section class="band" style="padding-bottom:0">
@@ -350,7 +350,7 @@ footer{padding:80px 0 34px;overflow:hidden}
 <circle cx="362" cy="102" r="28"></circle><path d="M390 76 V130"></path></g>
 <path d="M228 96 L254 128 L306 52" stroke="url(#hft)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"></path>
 <circle cx="188" cy="34" r="18" fill="url(#dft)"></circle><circle cx="188" cy="34" r="5" fill="#060609"></circle>
-<circle cx="188" cy="34" r="11" stroke="#060609" stroke-opacity="0.25" stroke-width="1.5"></circle></svg></div><div class="fbar mono"><span>Music licensing for ads and creators</span><span id="contact"></span></div></div></footer>
+<circle cx="188" cy="34" r="11" stroke="#060609" stroke-opacity="0.25" stroke-width="1.5"></circle></svg></div><div class="fbar mono"><span>Music licensing for ads and creators</span><span class="flinks"><a href="/harga">Pricing</a> <a href="/syarat">Terms</a> <a href="/privasi">Privacy</a> <a href="/refund">Refunds</a> <a href="/kontak">Contact</a></span><span id="contact"></span></div></div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
@@ -380,12 +380,12 @@ footer{padding:80px 0 34px;overflow:hidden}
   let nb = null; const hat = (t, v) => { if (!nb) { nb = AC.createBuffer(1, AC.sampleRate * .2, AC.sampleRate); const x = nb.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; } const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = nb; f.type = "highpass"; f.frequency.value = 7000; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .05); s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + .07); };
 
   const TR = [
-    {id:"morning-groove", t:"Morning Groove", a:"Sunday Static", g:"Funk", m:"Upbeat", bpm:128, p:"$900", root:62, mel:[0,4,7,4,9,7,4,2,0,2,4,7,9,12,9,7], bass:[0,0,5,7], kick:[0,3,6,8,11,14], kw:"morning coffee breakfast upbeat happy energy promo food drink cafe brand fun"},
-    {id:"harbor-at-dusk", t:"Harbor at Dusk", a:"Nadira", g:"Indie", m:"Warm", bpm:92, p:"$300", root:57, mel:[12,11,7,4,7,9,7,4,2,4,7,9,7,4,2,0], bass:[0,5,3,7], kick:[0,8], kw:"sunset coffee chill cafe warm travel holiday beach romantic food vlog evening"},
-    {id:"city-lights", t:"City Lights", a:"Arsa", g:"Pop", m:"Driven", bpm:122, p:"$900", root:60, mel:[7,7,9,12,9,7,4,7,7,7,9,12,14,12,9,7], bass:[0,9,5,7], kick:[0,4,8,12], kw:"city sports running gym tech startup app car fashion night energy driven"},
-    {id:"going-home", t:"Going Home", a:"Laras", g:"Soul", m:"Moving", bpm:104, p:"$300", root:64, mel:[0,1,4,5,7,5,4,1,0,1,4,7,8,7,5,4], bass:[0,0,5,5], kick:[0,6,8,14], kw:"holiday family home emotional moving christmas mother bank insurance house reunion"},
-    {id:"block-party", t:"Block Party", a:"The Rally Kids", g:"Pop", m:"Festive", bpm:118, p:"$900", root:65, mel:[0,4,7,12,11,7,4,7,5,9,12,9,7,4,2,0], bass:[0,5,7,0], kick:[0,4,8,12], kw:"sale discount black friday promo party festive celebration birthday shopping launch"},
-    {id:"small-steps", t:"Small Steps", a:"Acoustic House", g:"Acoustic", m:"Calm", bpm:84, p:"$300", root:59, mel:[0,7,12,7,4,7,11,7,2,9,14,9,5,9,12,9], bass:[0,7,9,5], kick:[0], kw:"skincare beauty tutorial calm kids baby health education class yoga morning soft"}
+    {id:"morning-groove", t:"Morning Groove", a:"Sunday Static", g:"Funk", m:"Upbeat", bpm:128, p:"from Rp 149k", root:62, mel:[0,4,7,4,9,7,4,2,0,2,4,7,9,12,9,7], bass:[0,0,5,7], kick:[0,3,6,8,11,14], kw:"morning coffee breakfast upbeat happy energy promo food drink cafe brand fun"},
+    {id:"harbor-at-dusk", t:"Harbor at Dusk", a:"Nadira", g:"Indie", m:"Warm", bpm:92, p:"from Rp 149k", root:57, mel:[12,11,7,4,7,9,7,4,2,4,7,9,7,4,2,0], bass:[0,5,3,7], kick:[0,8], kw:"sunset coffee chill cafe warm travel holiday beach romantic food vlog evening"},
+    {id:"city-lights", t:"City Lights", a:"Arsa", g:"Pop", m:"Driven", bpm:122, p:"from Rp 149k", root:60, mel:[7,7,9,12,9,7,4,7,7,7,9,12,14,12,9,7], bass:[0,9,5,7], kick:[0,4,8,12], kw:"city sports running gym tech startup app car fashion night energy driven"},
+    {id:"going-home", t:"Going Home", a:"Laras", g:"Soul", m:"Moving", bpm:104, p:"from Rp 149k", root:64, mel:[0,1,4,5,7,5,4,1,0,1,4,7,8,7,5,4], bass:[0,0,5,5], kick:[0,6,8,14], kw:"holiday family home emotional moving christmas mother bank insurance house reunion"},
+    {id:"block-party", t:"Block Party", a:"The Rally Kids", g:"Pop", m:"Festive", bpm:118, p:"from Rp 149k", root:65, mel:[0,4,7,12,11,7,4,7,5,9,12,9,7,4,2,0], bass:[0,5,7,0], kick:[0,4,8,12], kw:"sale discount black friday promo party festive celebration birthday shopping launch"},
+    {id:"small-steps", t:"Small Steps", a:"Acoustic House", g:"Acoustic", m:"Calm", bpm:84, p:"from Rp 149k", root:59, mel:[0,7,12,7,4,7,11,7,2,9,14,9,5,9,12,9], bass:[0,7,9,5], kick:[0], kw:"skincare beauty tutorial calm kids baby health education class yoga morning soft"}
   ];
   TR.forEach((x, i) => { let s = i * 97 + 13; x.bars = Array.from({length: 56}, (_, k) => { s = (s * 9301 + 49297) % 233280; return .25 + .75 * Math.abs(Math.sin(k * .35 + i)) * (.5 + s / 233280 * .5); }); });
   const IC_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>', IC_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
