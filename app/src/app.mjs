@@ -9,6 +9,7 @@ import { search } from "./search.mjs";
 import { createPayment, providerName, midtransSignatureOk, midtransStatus } from "./payments.mjs";
 import { issueLicence, checkLicence, licencePdf, signingKeys } from "./licence.mjs";
 import { page, notFound, esc, idr } from "./views.mjs";
+import { mountLegal } from "./legal.mjs";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
@@ -95,8 +96,9 @@ export function createApp(db, deps = {}) {
       <label>Email (we send the licence here)<input name="email" type="email" required value="${esc(v.email)}"></label>
       <label>Company or brand (optional, shown on the licence)<input name="company" maxlength="120" value="${esc(v.company)}"></label>
       <label>Project (optional)<input name="project" maxlength="200" placeholder="e.g. Ramadan TikTok campaign" value="${esc(v.project)}"></label>
+      <p class="mut" style="font-size:13px">By paying you agree to the <a href="/syarat">Terms</a> and <a href="/refund">Refund policy</a>. Prices in IDR.</p>
       <button class="btn" type="submit">Continue to payment</button>
-      <p class="mut" style="font-size:13px">Payment by ${providerName() === "midtrans" ? "Midtrans (QRIS, e-wallet, VA, cards)" : "test mode, no real money"}.</p>
+      <p class="mut" style="font-size:13px">Payment by ${providerName() === "midtrans" ? "Midtrans (QRIS, GoPay, virtual account)" : "test mode, no real money"}.</p>
     </form>`);
   app.get("/checkout/:songId", (req, res) => {
     const song = getSong(db, req.params.songId);
@@ -226,6 +228,8 @@ export function createApp(db, deps = {}) {
     db.prepare("UPDATE songs SET status = ? WHERE id = ?").run(status, req.params.id);
     res.redirect(303, `/admin?token=${encodeURIComponent(req.query.token)}`);
   });
+
+  mountLegal(app);
 
   app.use((_req, res) => res.status(404).send(notFound()));
   app.use((err, _req, res, _next) => { console.error(err); res.status(500).send(page("Error", "<h1>Something went wrong</h1>")); });

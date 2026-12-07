@@ -22,6 +22,16 @@ export const config = {
   // Mock payments are only allowed when no real gateway is configured and we are not in production.
   allowMockPayments: !env.MIDTRANS_SERVER_KEY && env.NODE_ENV !== "production",
   licensePrivateKey: env.LICENSE_PRIVATE_KEY || "",
+  // Business identity shown on /kontak and the legal pages (Midtrans checks these). Set real values in Fly secrets.
+  business: {
+    name: env.BUSINESS_NAME || "Kliva",
+    owner: env.BUSINESS_OWNER || "", // legal name of the person or company that runs Kliva
+    address: env.BUSINESS_ADDRESS || "",
+    email: env.CONTACT_EMAIL || "musickliva@gmail.com",
+    whatsapp: env.CONTACT_WHATSAPP || "", // e.g. 62812xxxxxxx
+    instagram: env.CONTACT_INSTAGRAM || "",
+    x: env.CONTACT_X || "KlivaMusic",
+  },
   artistShare: 0.7, // README: early partners get 70% for their first 12 months
 };
 

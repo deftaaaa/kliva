@@ -41,9 +41,13 @@ jobs:
           MIDTRANS_SERVER_KEY: ${{ secrets.MIDTRANS_SERVER_KEY }}
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
           BASE_URL: ${{ vars.BASE_URL }}
+          BUSINESS_OWNER: ${{ vars.BUSINESS_OWNER }}
+          BUSINESS_ADDRESS: ${{ vars.BUSINESS_ADDRESS }}
+          CONTACT_WHATSAPP: ${{ vars.CONTACT_WHATSAPP }}
+          CONTACT_INSTAGRAM: ${{ vars.CONTACT_INSTAGRAM }}
         run: |
           args=("BASE_URL=${BASE_URL:-https://$APP.fly.dev}")
-          for k in ADMIN_TOKEN MIDTRANS_SERVER_KEY XAI_API_KEY; do
+          for k in ADMIN_TOKEN MIDTRANS_SERVER_KEY XAI_API_KEY BUSINESS_OWNER BUSINESS_ADDRESS CONTACT_WHATSAPP CONTACT_INSTAGRAM; do
             [ -n "${!k}" ] && args+=("$k=${!k}")
           done
           flyctl secrets set --stage -a "$APP" "${args[@]}"
