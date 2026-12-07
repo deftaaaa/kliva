@@ -1,0 +1,46 @@
+# Kliva app (MVP)
+
+The first version of the licensing flow: an artist uploads a song, Kliva approves it, a buyer finds it with Grok search on the landing page, pays through Midtrans, and gets a signed licence PDF that anyone can verify.
+
+```bash
+cd app
+npm install
+ADMIN_TOKEN=change-me-to-something-long npm start   # http://localhost:3000
+npm test
+```
+
+Node 22.13 or newer (uses the built-in `node:sqlite`, no database to install). Settings are in [.env.example](.env.example). With no keys set, everything still runs: search uses keywords and payments use a local test page.
+
+## Flow
+
+| Step | URL |
+| --- | --- |
+| Landing page, search wired to `/api/search` | `/` |
+| Artist uploads a song (MP3/WAV, confirms both rights) | `/artist` |
+| Kliva approves or rejects uploads, sees orders and the 70% artist share | `/admin?token=…` |
+| Buyer picks a plan and pays | `/checkout/:songId` → Midtrans Snap |
+| Midtrans tells us the payment settled | `POST /api/payments/midtrans/notify` |
+| Order page with the licence download | `/order/:orderId` |
+| Licence PDF with QR code | `/licences/:id.pdf` |
+| Public verify page and JSON | `/verify/:id`, `/api/licences/:id` |
+| Public key to check signatures offline | `/licence-public-key.pem` |
+
+## How the licence is verifiable
+
+When a payment settles, the server writes the licence terms as JSON (song, licensee, plan, term, territory, fee) and signs it with an Ed25519 key. The PDF carries the licence ID, the signature and a QR code to `/verify/:id`. The verify page re-checks the signature against the stored terms, so an edited database row or a fake ID shows as invalid. The signing key lives in `data/licence-signing-key.pem` unless `LICENSE_PRIVATE_KEY` is set; back it up, because losing it means old licences can only be checked against the database.
+
+## Midtrans setup
+
+1. Sign up at dashboard.sandbox.midtrans.com and copy the sandbox **Server Key** into `MIDTRANS_SERVER_KEY`.
+2. In Settings → Payment → Notification URL, set `https://<your-domain>/api/payments/midtrans/notify`.
+3. Set `BASE_URL` to your public URL so the "finish" redirect and the QR code point to it.
+
+Notifications are checked with `SHA512(order_id + status_code + gross_amount + ServerKey)` and the amount must match the order.
+
+## Not done yet
+
+- No accounts or login. Artists are identified by email; the admin page uses a token.
+- No email sending (licence link is shown on the order page only).
+- No artist payouts; the 70% share is only recorded on each order.
+- Licence text, prices and plan names are placeholders and need a lawyer's review.
+- Files and the database are on local disk; production needs a persistent volume or object storage.
