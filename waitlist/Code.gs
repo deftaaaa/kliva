@@ -1,6 +1,9 @@
 // Kliva waitlist: menerima POST dari form di website/index.html dan menyimpannya ke Google Sheet ini.
 // Pasang lewat Extensions > Apps Script di Google Sheet, lalu Deploy sebagai Web app (lihat README.md).
 
+// Isi dengan ID Google Sheet kalau script ini berdiri sendiri (bukan dari Extensions > Apps Script).
+// ID ada di URL Sheet: docs.google.com/spreadsheets/d/<ID>/edit. Kosong = pakai Sheet tempat script ini terpasang.
+const SHEET_ID = "";
 const SHEET_NAME = "Waitlist";
 const HEADERS = ["Waktu", "Form", "Nama", "Kontak", "Tipe (buyer)", "Kebutuhan (buyer)", "Link musik (artist)", "Hak (artist)", "Halaman"];
 const FIELDS = ["form", "nama", "kontak", "tipe", "butuh", "link", "hak", "page"];
@@ -29,7 +32,7 @@ function doPost(e) {
 }
 
 function sheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(SHEET_NAME);
   if (!sh) {
     sh = ss.insertSheet(SHEET_NAME);

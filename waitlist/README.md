@@ -16,6 +16,8 @@ Kolom yang tersimpan: waktu, form (buyer/artist), nama, kontak (email atau Whats
 
 Tab "Waitlist" dibuat otomatis saat data pertama masuk.
 
+Kalau browser login dengan beberapa akun Google dan Extensions > Apps Script error, buat script terpisah di script.google.com (pilih akun yang benar), lalu isi `SHEET_ID` di `Code.gs` dengan ID Sheet-nya.
+
 URL Web App boleh ada di repo publik: siapa pun hanya bisa menambah baris, tidak bisa membaca isi Sheet. Kalau suatu saat dibanjiri spam, buat deployment baru dan ganti URL-nya.
 
 Kalau `Code.gs` diubah, pakai **Deploy > Manage deployments > Edit > New version** supaya URL tetap sama.
