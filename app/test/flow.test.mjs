@@ -24,6 +24,11 @@ before(async () => {
 after(() => { server.close(); rmSync(dir, { recursive: true, force: true }); });
 
 const form = (o) => new URLSearchParams(o);
+// Sign up and return a Cookie header for the new session.
+const signup = async (email, name = "Tes") => {
+  const r = await fetch(`${base}/signup`, { method: "POST", body: form({ name, email, password: "password123" }), redirect: "manual" });
+  return r.headers.get("set-cookie").split(";")[0];
+};
 
 test("search falls back to keywords and ranks the coffee song first", async () => {
   const r = await (await fetch(`${base}/api/search`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brief: "upbeat morning coffee promo" }) })).json();
@@ -33,9 +38,11 @@ test("search falls back to keywords and ranks the coffee song first", async () =
 
 test("artist upload goes to review, admin approves, song becomes searchable", async () => {
   const fd = new FormData();
-  for (const [k, v] of Object.entries({ artist: "Tes Band", email: "tes@example.com", title: "Rainy Jakarta", genre: "Lo-fi", mood: "Calm", bpm: "80", tags: "rain, study, cozy", owns_composition: "1", owns_master: "1", agree: "1" })) fd.append(k, v);
+  assert.equal((await fetch(`${base}/artist`, { redirect: "manual" })).headers.get("location"), "/signup?next=%2Fartist");
+  const cookie = await signup("tes@example.com");
+  for (const [k, v] of Object.entries({ artist: "Tes Band", title: "Rainy Jakarta", genre: "Lo-fi", mood: "Calm", bpm: "80", tags: "rain, study, cozy", owns_composition: "1", owns_master: "1", agree: "1" })) fd.append(k, v);
   fd.append("audio", new Blob([Buffer.alloc(2048)], { type: "audio/mpeg" }), "rainy.mp3");
-  const up = await fetch(`${base}/artist`, { method: "POST", body: fd });
+  const up = await fetch(`${base}/artist`, { method: "POST", body: fd, headers: { cookie } });
   assert.equal(up.status, 201);
   const id = (await up.text()).match(/song_[\w-]+/)[0];
   let songs = (await (await fetch(`${base}/api/songs`)).json()).songs;
@@ -51,9 +58,10 @@ test("artist upload goes to review, admin approves, song becomes searchable", as
 
 test("upload without rights confirmation is refused", async () => {
   const fd = new FormData();
-  for (const [k, v] of Object.entries({ artist: "X", email: "x@example.com", title: "Y" })) fd.append(k, v);
+  for (const [k, v] of Object.entries({ artist: "X", title: "Y" })) fd.append(k, v);
   fd.append("audio", new Blob([Buffer.alloc(10)], { type: "audio/mpeg" }), "y.mp3");
-  assert.equal((await fetch(`${base}/artist`, { method: "POST", body: fd })).status, 400);
+  const cookie = await signup("x@example.com");
+  assert.equal((await fetch(`${base}/artist`, { method: "POST", body: fd, headers: { cookie } })).status, 400);
 });
 
 test("checkout with mock payment issues a signed, verifiable licence PDF", async () => {

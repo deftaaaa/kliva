@@ -36,7 +36,33 @@ export function openDb(file = path.join(config.dataDir, "kliva.db")) {
       status TEXT NOT NULL DEFAULT 'valid', -- valid | revoked
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    -- Accounts: one login can be a buyer, an artist, or both.
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, password_hash TEXT NOT NULL,
+      email_verified_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires_at TEXT NOT NULL
+    );
+    -- One-time links sent by email: verify | reset
+    CREATE TABLE IF NOT EXISTS tokens (
+      token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL,
+      expires_at TEXT NOT NULL, used_at TEXT
+    );
+    -- Money sent to artists (recorded by admin after a bank transfer).
+    CREATE TABLE IF NOT EXISTS payouts (
+      id TEXT PRIMARY KEY, artist_id TEXT NOT NULL REFERENCES artists(id), amount_idr INTEGER NOT NULL,
+      reference TEXT, note TEXT, paid_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
+  // Columns added after launch. ALTER TABLE has no IF NOT EXISTS, so check first.
+  const addColumn = (table, col, type) => {
+    if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+  };
+  addColumn("artists", "user_id", "TEXT REFERENCES users(id)");
+  addColumn("orders", "user_id", "TEXT REFERENCES users(id)");
+  addColumn("songs", "review_note", "TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_artists_user ON artists(user_id); CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);");
   return db;
 }
 
