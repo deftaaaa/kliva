@@ -1,0 +1,8 @@
+[
+  {"id": "morning-groove", "title": "Morning Groove", "artist": "Sunday Static", "genre": "Funk", "mood": "Upbeat", "bpm": 128, "tags": ["morning", "coffee", "food", "promo", "energetic"]},
+  {"id": "harbor-at-dusk", "title": "Harbor at Dusk", "artist": "Nadira", "genre": "Indie", "mood": "Warm", "bpm": 92, "tags": ["sunset", "cafe", "travel", "vlog", "romantic"]},
+  {"id": "city-lights", "title": "City Lights", "artist": "Arsa", "genre": "Pop", "mood": "Driven", "bpm": 122, "tags": ["sports", "tech", "fashion", "night", "city"]},
+  {"id": "going-home", "title": "Going Home", "artist": "Laras", "genre": "Soul", "mood": "Moving", "bpm": 104, "tags": ["holiday", "family", "home", "emotional", "banking"]},
+  {"id": "block-party", "title": "Block Party", "artist": "The Rally Kids", "genre": "Pop", "mood": "Festive", "bpm": 118, "tags": ["sale", "discount", "black friday", "celebration", "shopping"]},
+  {"id": "small-steps", "title": "Small Steps", "artist": "Acoustic House", "genre": "Acoustic", "mood": "Calm", "bpm": 84, "tags": ["skincare", "tutorial", "kids", "health", "education"]}
+]
