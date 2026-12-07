@@ -3,7 +3,7 @@
 // and the admin payouts page.
 import { config, TIERS } from "./config.mjs";
 import { newId, songView, liveSongs, getSong } from "./db.mjs";
-import { page, notFound, esc, idr } from "./views.mjs";
+import { page, notFound, esc, idr, requestContext } from "./views.mjs";
 import { search } from "./search.mjs";
 import {
   createUser, userByEmail, getUser, login, startSession, endSession, endAllSessions, loadUser, requireUser, safeNext,
@@ -15,29 +15,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
 const date = (s) => s ? new Date(s.replace(" ", "T") + (s.includes("Z") ? "" : "Z")).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 
-const NAV_CSS = `<style>
-nav.sub{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:10px 0 0;font-size:14px}nav.sub a{color:var(--mut);text-decoration:none}nav.sub a:hover,nav.sub a.on{color:var(--fg)}
-nav.sub form{margin:0}nav.sub button{background:none;border:0;color:var(--mut);font:inherit;cursor:pointer;padding:0}
-main.wide{max-width:980px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}.grid .card{margin:0;display:flex;flex-direction:column;gap:6px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}.stat{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px 16px}
-.stat b{display:block;font-size:22px}.stat span{color:var(--mut);font-size:13px}.pill{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid currentColor}
-.pill.live{color:#7DFFCF}.pill.pending{color:#FFF19A}.pill.rejected,.pill.failed,.pill.expired{color:#FF8FD0}.pill.paid{color:#7DFFCF}
-.filters{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end}.filters label{margin:0}.filters .btn{margin:0}
-@media(max-width:700px){.filters{grid-template-columns:1fr 1fr}}
-.notice{background:rgba(182,156,255,.12);border:1px solid #B69CFF;padding:12px 14px;border-radius:12px;margin:16px 0}.notice form{display:inline}.notice button{background:none;border:0;color:#B69CFF;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row .btn{margin-top:8px}.grid .row{margin-top:auto}.grid .btn{padding:9px 16px;font-size:14px}
-</style>`;
-
-export const nav = (user, on = "") => `${NAV_CSS}<nav class="sub">
-  <a href="/catalog" class="${on === "catalog" ? "on" : ""}">Catalog</a><a href="/artist" class="${on === "artist" ? "on" : ""}">Sell your music</a>
-  ${user ? `<a href="/dashboard" class="${on === "dashboard" ? "on" : ""}">Dashboard</a><form method="post" action="/logout"><button>Log out</button></form>`
-    : `<a href="/login" class="${on === "login" ? "on" : ""}">Log in</a><a href="/signup" class="${on === "signup" ? "on" : ""}">Sign up</a>`}</nav>`;
-
 // A page with the account nav. wide=true for grids.
-export const shell = (req, title, body, { on = "", wide = false } = {}) => {
-  const html = page(title, nav(req.user, on) + body);
-  return wide ? html.replace("<main>", '<main class="wide">') : html;
-};
+export const shell = (_req, title, body, opts = {}) => page(title, body, opts);
 
 export const artistForUser = (db, user) => user ? db.prepare("SELECT * FROM artists WHERE user_id = ? ORDER BY created_at LIMIT 1").get(user.id) : null;
 
@@ -51,16 +30,17 @@ export function artistMoney(db, artistId) {
 const payoutInfo = (a) => { try { return JSON.parse(a?.payout_info || "{}"); } catch { return {}; } };
 
 const songCard = (s) => `<div class="card">
-  <b>${esc(s.title)}</b><span class="mut">${esc(s.artist)}${s.genre ? ` · ${esc(s.genre)}` : ""}${s.mood ? ` · ${esc(s.mood)}` : ""}${s.bpm ? ` · ${s.bpm} BPM` : ""}</span>
+  <h3>${esc(s.title)}</h3><span class="mut">${esc(s.artist)}${s.genre ? ` · ${esc(s.genre)}` : ""}${s.mood ? ` · ${esc(s.mood)}` : ""}${s.bpm ? ` · ${s.bpm} BPM` : ""}</span>
   ${s.reason ? `<span style="font-size:14px">${s.match ? `<b class="ok">${s.match}% match.</b> ` : ""}${esc(s.reason)}</span>` : ""}
   <div>${s.tags.slice(0, 5).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
   ${s.preview ? `<audio controls preload="none" src="${esc(s.preview)}" style="width:100%"></audio>` : `<span class="mut" style="font-size:13px">Preview coming soon</span>`}
-  <div class="row"><a class="btn" href="/checkout/${esc(s.id)}">License from ${idr(Math.min(...Object.values(TIERS).map((t) => t.priceIdr)))}</a><a class="btn ghost" href="/songs/${esc(s.id)}">Details</a></div>
+  <div class="row"><a class="btn sm" href="/checkout/${esc(s.id)}">License from ${idr(Math.min(...Object.values(TIERS).map((t) => t.priceIdr)))}</a><a class="btn ghost sm" href="/songs/${esc(s.id)}">Details</a></div>
 </div>`;
 
 export function mountPortal(app, db, deps = {}) {
   const secure = config.baseUrl.startsWith("https://");
   app.use(loadUser(db));
+  app.use((req, _res, next) => requestContext.run({ user: req.user }, next));
 
   const sendVerify = (u) => sendEmail(mails.verify(u, makeToken(db, u.id, "verify")), deps);
 
@@ -69,7 +49,7 @@ export function mountPortal(app, db, deps = {}) {
     const next = esc(safeNext(v.next || req.query.next, ""));
     const signup = kind === "signup";
     return shell(req, signup ? "Create your account" : "Log in", `
-    <h1>${signup ? "Create your Kliva account" : "Log in to Kliva"}</h1>
+    <span class="eyebrow">Account</span><h1>${signup ? "Create your Kliva account" : "Log in to Kliva"}</h1>
     <p class="mut">${signup ? "One account for buying licences and for selling your music." : "See your licences, songs and earnings."}</p>
     ${err ? `<p class="err">${esc(err)}</p>` : ""}
     <form class="card" method="post" action="/${kind}">
@@ -198,14 +178,14 @@ export function mountPortal(app, db, deps = {}) {
         : `<p class="mut">We pay out your balance every month by bank transfer or e-wallet.</p>`}</div>`;
     }
 
-    res.send(shell(req, "Dashboard", `<h1>Hi, ${esc(u.name)}</h1>${banner}${licences}${music}
+    res.send(shell(req, "Dashboard", `<span class="eyebrow">Dashboard</span><h1>Hi, ${esc(u.name)}</h1>${banner}${licences}${music}
       <p class="mut" style="margin-top:30px;font-size:14px"><a href="/dashboard/profile">Profile, password and payout details</a></p>`, { on: "dashboard", wide: true }));
   });
 
   // ---------- profile + payout details ----------
   const profileForm = (req, msg = "", err = "") => {
     const artist = artistForUser(db, req.user), pi = payoutInfo(artist);
-    return shell(req, "Profile", `<h1>Profile</h1>${msg ? `<p class="notice">${esc(msg)}</p>` : ""}${err ? `<p class="err">${esc(err)}</p>` : ""}
+    return shell(req, "Profile", `<span class="eyebrow">Dashboard</span><h1>Profile</h1>${msg ? `<p class="notice">${esc(msg)}</p>` : ""}${err ? `<p class="err">${esc(err)}</p>` : ""}
     <form class="card" method="post" action="/dashboard/profile">
       <label>Your name<input name="name" required maxlength="100" value="${esc(req.user.name)}"></label>
       <label>Email<input value="${esc(req.user.email)}" disabled></label>
@@ -265,8 +245,8 @@ export function mountPortal(app, db, deps = {}) {
       if (q) songs = songs.filter((s) => [s.title, s.artist, s.genre, s.mood, ...s.tags].join(" ").toLowerCase().includes(q));
     }
     const sel = (name, list, cur) => `<select name="${name}"><option value="">Any ${name}</option>${list.map((x) => `<option ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
-    res.send(shell(req, "Catalog", `<h1>Find a song</h1>
-      <form class="card" method="get" action="/catalog"><label>Describe your content and let AI pick<input name="brief" maxlength="500" placeholder="30 second TikTok ad for a coffee brand, upbeat" value="${esc(brief)}"></label><button class="btn">Find songs</button></form>
+    res.send(shell(req, "Catalog", `<span class="eyebrow">Catalog</span><h1>Find a <span class="holo">song</span></h1>
+      <form class="card hb" method="get" action="/catalog"><label>Describe your content and let AI pick<input name="brief" maxlength="500" placeholder="30 second TikTok ad for a coffee brand, upbeat" value="${esc(brief)}"></label><button class="btn">Find songs</button></form>
       <form class="filters" method="get" action="/catalog"><label>Search<input name="q" placeholder="title, artist, tag" value="${esc(q)}"></label>
         <label>Genre${sel("genre", opts("genre"), genre)}</label><label>Mood${sel("mood", opts("mood"), mood)}</label><button class="btn ghost">Filter</button></form>
       ${lead || `<p class="mut">${songs.length} song${songs.length === 1 ? "" : "s"}${q || genre || mood ? ` · <a href="/catalog">clear filters</a>` : ""}</p>`}
@@ -278,7 +258,7 @@ export function mountPortal(app, db, deps = {}) {
     if (!s || s.status !== "live") return res.status(404).send(notFound("Song"));
     const more = db.prepare(`SELECT s2.*, a.name AS artist FROM songs s1 JOIN songs s2 ON s2.artist_id = s1.artist_id JOIN artists a ON a.id = s2.artist_id
       WHERE s1.id = ? AND s2.id != s1.id AND s2.status = 'live' ORDER BY s2.created_at DESC LIMIT 3`).all(s.id).map(songView);
-    res.send(shell(req, `${s.title} by ${s.artist}`, `<h1>${esc(s.title)}</h1>
+    res.send(shell(req, `${s.title} by ${s.artist}`, `<span class="eyebrow">Song</span><h1>${esc(s.title)}</h1>
       <p class="mut">${esc(s.artist)} · ${esc([s.genre, s.mood, s.bpm && `${s.bpm} BPM`].filter(Boolean).join(" · "))}</p>
       <div>${s.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
       ${s.preview ? `<audio controls src="${esc(s.preview)}" style="width:100%;margin-top:16px"></audio>` : ""}

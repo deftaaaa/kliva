@@ -48,7 +48,7 @@ export function createApp(db, deps = {}) {
 
   // ---------- artist upload ----------
   const artistForm = (req, err = "", v = {}) => shell(req, "List your songs", `
-    <h1>List your song on Kliva</h1>
+    <span class="eyebrow">For artists and labels</span><h1>List your song on Kliva</h1>
     <p class="mut">Non-exclusive. You keep your rights. Early partners get ${config.artistShare * 100}% of every licence for 12 months. We review every song before it goes live.</p>
     ${err ? `<p class="err">${esc(err)}</p>` : ""}
     <form class="card" method="post" action="/artist" enctype="multipart/form-data">
@@ -95,7 +95,7 @@ export function createApp(db, deps = {}) {
 
   // ---------- checkout ----------
   const checkoutForm = (song, err = "", v = {}) => page(`License ${song.title}`, `
-    <h1>License “${esc(song.title)}”</h1>
+    <span class="eyebrow">Checkout</span><h1>License “${esc(song.title)}”</h1>
     <p class="mut">by ${esc(song.artist)} · ${esc(song.genre || "")}${song.bpm ? ` · ${song.bpm} BPM` : ""}. One licence covers the composition and the recording.</p>
     ${song.preview ? `<audio controls src="${esc(song.preview)}" style="width:100%"></audio>` : ""}
     ${err ? `<p class="err">${esc(err)}</p>` : ""}
