@@ -1,0 +1,51 @@
+name: Deploy to Fly.io
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "website/**", "grok-search/catalog.json", "Dockerfile", "fly.toml", ".github/workflows/deploy.yml"]
+  workflow_dispatch:
+
+concurrency: deploy-production
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm test
+        working-directory: app
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      APP: ${{ vars.FLY_APP || 'kliva' }}
+      REGION: sin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Create app and volume on first run
+        run: |
+          flyctl status -a "$APP" >/dev/null 2>&1 || flyctl apps create "$APP" --org personal
+          flyctl volumes list -a "$APP" --json | grep -q kliva_data \
+            || flyctl volumes create kliva_data -a "$APP" -r "$REGION" -s 1 -y
+
+      - name: Sync secrets from GitHub
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          MIDTRANS_SERVER_KEY: ${{ secrets.MIDTRANS_SERVER_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          BASE_URL: ${{ vars.BASE_URL }}
+        run: |
+          args=("BASE_URL=${BASE_URL:-https://$APP.fly.dev}")
+          for k in ADMIN_TOKEN MIDTRANS_SERVER_KEY XAI_API_KEY; do
+            [ -n "${!k}" ] && args+=("$k=${!k}")
+          done
+          flyctl secrets set --stage -a "$APP" "${args[@]}"
+
+      - run: flyctl deploy -a "$APP" --remote-only --ha=false
