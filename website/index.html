@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060609">
+<title>Kliva — Music licensing for ads and creators</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700;800&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: polished and friendly; plain English. IDEA: a song flows into content, legally. Holographic glass on black.
+   COLOUR: black #060609, white text, holographic rainbow foil (pink, lilac, cyan, mint, butter). TYPE: Unbounded display, Geist text, Geist Mono labels. */
+:root{color-scheme:dark;--bg:#060609;--fg:#f5f4fa;--fgs:rgba(245,244,250,.66);--dim:rgba(245,244,250,.42);--line:rgba(255,255,255,.12);
+--pink:#ff8fd0;--lilac:#b69cff;--cyan:#6fd6ff;--mint:#7dffcf;--butter:#fff19a;
+--holo:linear-gradient(100deg,#ff8fd0,#b69cff 22%,#6fd6ff 44%,#7dffcf 64%,#fff19a 82%,#ff8fd0);
+--glass:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.025))}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:84px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 17px/1.6 Geist,system-ui,Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Unbounded,system-ui,sans-serif;font-weight:700;margin:0;letter-spacing:-.035em;line-height:1.02}
+p{margin:0}a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit}
+.mono{font-family:"Geist Mono",ui-monospace,monospace;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,18px)}
+.band{padding:clamp(80px,11vw,150px) 0;position:relative}
+.h2{font-size:clamp(32px,5.4vw,76px)}
+.sub{color:var(--fgs);font-size:clamp(16px,1.35vw,19px);max-width:54ch;margin-top:18px}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;color:var(--fgs);margin-bottom:18px}
+.eyebrow::before{content:"";width:22px;height:2px;border-radius:2px;background:var(--holo)}
+.holo{background:var(--holo);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 7s linear infinite}
+@keyframes sheen{to{background-position:-220% 0}}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:26px;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);position:relative}
+.hb{position:relative}
+.hb::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:var(--holo);background-size:220% 100%;animation:sheen 7s linear infinite;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.85}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:50px;padding:0 22px;border-radius:999px;font:600 15.5px Geist,sans-serif;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);cursor:pointer;transition:transform .35s cubic-bezier(.34,1.8,.64,1),background .2s,box-shadow .3s;white-space:nowrap}
+.btn:hover{transform:translateY(-2px) scale(1.03);background:rgba(255,255,255,.12)}
+.btn:active{transform:scale(.96)}
+.btn.h{background:var(--holo);background-size:220% 100%;animation:sheen 7s linear infinite;color:#0b0a12;border:0;box-shadow:0 10px 40px -10px rgba(182,156,255,.7)}
+.btn.h:hover{box-shadow:0 14px 50px -8px rgba(111,214,255,.8)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.rv{opacity:0;transform:translateY(36px) scale(.98);filter:blur(6px);transition:opacity .8s ease,transform .9s cubic-bezier(.2,1,.3,1),filter .8s}
+.rv.in{opacity:1;transform:none;filter:none}
+.aurora{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.aurora i{position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(90px);opacity:.16;animation:drift 22s ease-in-out infinite alternate}
+.aurora i:nth-child(1){background:var(--lilac);left:-20vmax;top:-20vmax}
+.aurora i:nth-child(2){background:var(--cyan);right:-25vmax;top:30vh;animation-delay:-7s}
+.aurora i:nth-child(3){background:var(--pink);left:10vw;bottom:-35vmax;animation-delay:-14s}
+@keyframes drift{to{transform:translate(12vmax,8vmax) scale(1.2)}}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:90;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none;filter:none}}
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<style>
+nav.top{position:fixed;inset:0 0 auto;z-index:50;padding:12px 0;transition:padding .3s}
+nav.top .in{display:flex;align-items:center;gap:24px;min-height:58px;padding:0 10px 0 22px;border-radius:999px;transition:background .3s,border-color .3s;border:1px solid transparent}
+nav.top.solid .in{background:rgba(14,14,22,.6);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-color:var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font:700 24px Unbounded,sans-serif;letter-spacing:-.05em}
+.brand i{width:12px;height:12px;border-radius:50%;background:var(--holo);background-size:300% 100%;animation:sheen 4s linear infinite;box-shadow:0 0 16px rgba(182,156,255,.8)}
+.nl{display:flex;gap:26px;margin-left:auto;font-size:15px;color:var(--fgs)}
+.nl a:hover{color:var(--fg)}
+nav.top .btn{min-height:42px;padding:0 18px;font-size:14px}
+@media(max-width:860px){.nl{display:none}nav.top .btn{margin-left:auto}}
+</style>
+<nav class="top" id="nav"><div class="wrap"><div class="in"><a class="brand" href="#top" aria-label="Kliva, back to top"><svg style="display:block;height:auto" role="img" aria-label="Kliva" width="96" height="36" viewBox="0 0 420 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="hnav" x1="226" y1="128" x2="308" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0.00" stop-color="#FF8FD0"></stop><stop offset="0.25" stop-color="#B69CFF"></stop><stop offset="0.50" stop-color="#6FD6FF"></stop><stop offset="0.75" stop-color="#7DFFCF"></stop><stop offset="1.00" stop-color="#FFF19A"></stop></linearGradient>
+<linearGradient id="dnav" x1="170" y1="18" x2="206" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0.00" stop-color="#FF8FD0"></stop><stop offset="0.25" stop-color="#B69CFF"></stop><stop offset="0.50" stop-color="#6FD6FF"></stop><stop offset="0.75" stop-color="#7DFFCF"></stop><stop offset="1.00" stop-color="#FFF19A"></stop></linearGradient></defs>
+<g stroke="#F5F4FA" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+<path d="M40 22 V130"></path><path d="M44 100 L98 60"></path><path d="M66 86 L102 130"></path>
+<path d="M145 22 V130"></path><path d="M188 80 V130"></path>
+<circle cx="362" cy="102" r="28"></circle><path d="M390 76 V130"></path></g>
+<path d="M228 96 L254 128 L306 52" stroke="url(#hnav)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"></path>
+<circle cx="188" cy="34" r="18" fill="url(#dnav)"></circle><circle cx="188" cy="34" r="5" fill="#060609"></circle>
+<circle cx="188" cy="34" r="11" stroke="#060609" stroke-opacity="0.25" stroke-width="1.5"></circle></svg></a><div class="nl"><a href="#demo">Search</a><a href="#katalog">Catalog</a><a href="#cara">How it works</a><a href="#harga">Pricing</a><a href="#musisi">Artists</a></div><a class="btn h" href="#daftar">Join waitlist</a></div></div></nav>
+
+<style>
+.hero{position:relative;min-height:100svh;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);align-items:center;gap:10px;padding:110px max(5vw,18px) 60px;max-width:1400px;margin:0 auto}
+.hero h1{font-size:clamp(36px,6.2vw,92px)}
+.hcta{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
+.pill{display:inline-flex;align-items:center;gap:10px;padding:7px 14px 7px 8px;border-radius:999px;font-size:14px;color:var(--fgs);margin-bottom:24px}
+.pill b{font:600 11px Geist,sans-serif;letter-spacing:.06em;text-transform:uppercase;background:var(--holo);color:#0b0a12;padding:4px 9px;border-radius:999px}
+.stage{position:relative;height:min(80vh,760px)}
+#scene{position:absolute;inset:-6% -8%;width:116%;height:112%;touch-action:pan-y;cursor:grab}
+#scene:active{cursor:grabbing}
+.hint{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;color:var(--dim);white-space:nowrap;transition:opacity .4s;pointer-events:none}
+.hint i{width:28px;height:2px;background:var(--holo);border-radius:2px;animation:swipe 1.8s ease-in-out infinite}
+@keyframes swipe{50%{transform:translateX(8px)}}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:40px;max-width:560px}
+.stats div{padding:14px 16px;border-radius:18px}
+.stats b{display:block;font:700 22px Unbounded,sans-serif;letter-spacing:-.04em}
+.stats span{font-size:13px;color:var(--fgs);line-height:1.35;display:block;margin-top:4px}
+@media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:84px;gap:0}.stage{height:54svh;order:-1;margin:0 calc(-1 * max(5vw,18px))}#scene{inset:0;width:100%;height:100%}.stats{margin-top:30px}.stats b{font-size:18px}}
+</style>
+<header class="hero" id="top">
+<div>
+<span class="pill glass"><b>Soon</b>Music licensing for ads and creators</span>
+<h1>Real songs, <span class="holo">cleared</span> for your content.</h1>
+<p class="sub">Kliva lets brands, agencies and creators use songs by independent artists without the legal mess. Find the right track, get permission from the people who own it, and post without worrying about takedowns.</p>
+<div class="hcta"><a class="btn h" href="#demo">Try the search</a><a class="btn" href="#daftar">Join waitlist</a></div>
+<div class="stats"><div class="glass"><b>5 min</b><span>from brief to licence</span></div><div class="glass"><b>2 rights</b><span>cleared in one licence</span></div><div class="glass"><b>70%</b><span>goes to the artist</span></div></div>
+</div>
+<div class="stage">
+<canvas id="scene" aria-label="3D illustration: a holographic record streams sound into a phone playing a licensed ad"></canvas>
+<span class="hint mono" id="hint"><i></i>Drag to spin · tap to play</span>
+</div>
+</header>
+
+<style>
+.demo{padding:clamp(22px,4vw,48px);border-radius:34px;margin-top:44px}
+.sbox{display:flex;gap:10px;align-items:center;padding:8px 8px 8px 22px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid var(--line)}
+.sbox svg{flex:none;opacity:.6}
+.sbox input{flex:1;background:none;border:0;color:var(--fg);font:500 clamp(16px,1.5vw,19px) Geist,sans-serif;min-height:50px;outline:none}
+.sbox input::placeholder{color:var(--dim)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.chip{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer;color:var(--fgs);transition:all .2s}
+.chip:hover{color:var(--fg);border-color:rgba(255,255,255,.35);transform:translateY(-2px)}
+.res{display:grid;gap:12px;margin-top:26px}
+.res .lead{display:flex;justify-content:space-between;gap:12px;color:var(--fgs);font-size:14px}
+.think{display:flex;gap:6px;align-items:center;color:var(--fgs);padding:18px 4px}
+.think i{width:8px;height:8px;border-radius:50%;background:var(--holo);background-size:400% 100%;animation:dot 1s ease-in-out infinite}
+.think i:nth-child(2){animation-delay:.15s}.think i:nth-child(3){animation-delay:.3s}
+@keyframes dot{50%{transform:translateY(-6px);opacity:.4}}
+@media(max-width:600px){.sbox{padding-left:16px}.sbox .btn{padding:0 16px}}
+</style>
+<section class="band" id="demo">
+<div class="wrap">
+<span class="eyebrow mono rv">Search demo</span>
+<h2 class="h2 rv">Describe your content,<br><span class="holo">we find the song.</span></h2>
+<div class="demo glass hb rv">
+<form class="sbox" id="sform" role="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" aria-label="What do you need music for?" autocomplete="off"><button class="btn h" type="submit">Search</button></form>
+<div class="chips" id="chips"><button type="button" class="chip">Morning coffee ad</button><button type="button" class="chip">Holiday family video</button><button type="button" class="chip">Black Friday sale</button><button type="button" class="chip">Gym and sports content</button><button type="button" class="chip">Skincare tutorial</button></div>
+<div class="res" id="res"></div>
+</div>
+</div>
+</section>
+
+<style>
+.list{display:grid;gap:12px;margin-top:44px}
+.trk{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1.3fr) auto;gap:20px;align-items:center;padding:14px 16px 14px 14px;border-radius:24px;transition:transform .4s cubic-bezier(.34,1.56,.64,1),background .3s}
+.trk:hover{transform:translateY(-3px);background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04))}
+.disc{width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,#060609 0 13%,transparent 14%),repeating-radial-gradient(circle,rgba(0,0,0,.25) 0 1px,transparent 1px 3px),conic-gradient(from var(--h,0deg),#ff8fd0,#b69cff,#6fd6ff,#7dffcf,#fff19a,#ff8fd0);box-shadow:0 0 0 1px rgba(255,255,255,.15),0 8px 30px -6px rgba(182,156,255,.5);animation:spin 3s linear infinite;animation-play-state:paused}
+.trk.on .disc{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ti h3{font-size:clamp(17px,1.5vw,20px);letter-spacing:-.03em}
+.ti p{color:var(--fgs);font-size:14.5px;margin-top:4px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tags span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--fgs)}
+.wv{width:100%;height:46px;display:block}
+.ta{display:flex;align-items:center;gap:8px}
+.ta .pr{font-size:13.5px;color:var(--fgs);margin-right:6px;white-space:nowrap}
+.ta .btn{min-height:44px;padding:0 16px;font-size:14px}
+.play{width:44px;padding:0!important}
+.play svg{width:16px;height:16px}
+.match{font:600 12px Geist,sans-serif;background:var(--holo);color:#0b0a12;border-radius:999px;padding:3px 9px;margin-left:8px;vertical-align:2px;white-space:nowrap}
+.fine{margin-top:16px;color:var(--dim);font-size:13.5px}
+@media(max-width:860px){.trk{grid-template-columns:52px minmax(0,1fr);gap:12px 14px}.disc{width:52px;height:52px}.wv{grid-column:1/-1}.ta{grid-column:1/-1;justify-content:flex-end}.ta .pr{margin-right:auto}}
+</style>
+<section class="band" id="katalog" style="padding-top:0">
+<div class="wrap">
+<span class="eyebrow mono rv">Sample catalog</span>
+<h2 class="h2 rv">Listen first,<br><span class="holo">license after.</span></h2>
+<div class="list" id="list"></div>
+<p class="fine">Titles, artists and audio above are placeholders for this preview.</p>
+</div>
+</section>
+
+<style>
+.tl{position:relative;margin-top:56px;display:grid;gap:clamp(28px,5vw,56px);padding-left:56px}
+.tl .rail{position:absolute;left:19px;top:8px;bottom:8px;width:2px;background:var(--line);border-radius:2px;overflow:hidden}
+.tl .rail i{position:absolute;inset:0;background:var(--holo);transform-origin:top;transform:scaleY(var(--p,0))}
+.stp{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center;opacity:.35;transition:opacity .5s}
+.stp.lit{opacity:1}
+.stp .n{position:absolute;left:-56px;top:4px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:600 14px Unbounded,sans-serif;background:#13131c;border:1px solid var(--line);transition:all .4s}
+.stp.lit .n{background:var(--holo);color:#0b0a12;border-color:transparent;box-shadow:0 0 24px rgba(182,156,255,.6)}
+.stp h3{font-size:clamp(22px,2.4vw,34px)}
+.stp p{color:var(--fgs);margin-top:10px;max-width:42ch}
+.vis{border-radius:22px;padding:18px;min-height:130px;display:flex;flex-direction:column;justify-content:center;gap:10px;font-size:14px}
+.vis .bub{align-self:flex-start;background:rgba(255,255,255,.08);border-radius:16px 16px 16px 4px;padding:10px 14px}
+.vis .row{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.05)}
+.vis .ok{font:600 13px Geist,sans-serif;color:#0b0a12;background:var(--holo);border-radius:999px;padding:3px 10px}
+.qr{width:74px;height:74px;border-radius:10px;background:conic-gradient(#fff 25%,#0b0a12 0 50%,#fff 0 75%,#0b0a12 0) 0 0/18.5px 18.5px;border:6px solid #fff}
+.cert{border-radius:16px;padding:14px;background:linear-gradient(135deg,rgba(255,143,208,.25),rgba(111,214,255,.25));border:1px solid rgba(255,255,255,.25)}
+.cert b{font:700 15px Unbounded,sans-serif}
+@media(max-width:860px){.stp{grid-template-columns:1fr;gap:16px}.tl{padding-left:50px}.stp .n{left:-50px;width:36px;height:36px}.tl .rail{left:17px}}
+</style>
+<section class="band" id="cara">
+<div class="wrap">
+<span class="eyebrow mono rv">How it works</span>
+<h2 class="h2 rv">Four steps,<br><span class="holo">five minutes.</span></h2>
+<div class="tl" id="tl"><div class="rail"><i></i></div>
+<div class="stp"><span class="n">1</span><div><h3>Say what you need</h3><p>Describe the content, the mood and the length in plain words.</p></div><div class="vis glass"><span class="bub">30 second TikTok ad for a coffee brand, upbeat</span></div></div>
+<div class="stp"><span class="n">2</span><div><h3>Listen and pick</h3><p>You only see songs whose rights are already verified. Play a preview, pick one.</p></div><div class="vis glass"><div class="row"><span>Morning Groove</span><span class="ok">96% match</span></div><div class="row"><span>City Lights</span><span style="color:var(--fgs)">88% match</span></div></div></div>
+<div class="stp"><span class="n">3</span><div><h3>Pay the listed price</h3><p>Card, PayPal or an invoice for companies. You see the price before you pay.</p></div><div class="vis glass" style="flex-direction:row;align-items:center;gap:16px"><span class="qr" aria-hidden="true"></span><div><b style="font-family:Unbounded;font-size:18px">$19</b><p style="color:var(--fgs);margin:0">Small business · per month</p></div></div></div>
+<div class="stp"><span class="n">4</span><div><h3>Post it</h3><p>Your licence certificate arrives right away, with the usage type, territory and term written on it.</p></div><div class="vis glass"><div class="cert"><span class="mono" style="color:var(--fgs)">Licence · KLV-2027-000184</span><br><b>Officially licensed ✓</b></div></div></div>
+</div>
+</div>
+</section>
+
+<style>
+.hak{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,6vw,90px);align-items:center}
+.rings{position:relative;aspect-ratio:1.45;width:100%;max-width:580px;margin:0 auto}
+.ring{position:absolute;top:6%;width:58%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;text-align:center;mix-blend-mode:screen}
+.ring::before{content:"";position:absolute;inset:0;border-radius:50%;padding:3px;background:var(--c);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.ring::after{content:"";position:absolute;inset:12%;border-radius:50%;background:radial-gradient(circle,var(--g),transparent 70%);opacity:.5}
+.ring b{font:700 clamp(15px,1.8vw,22px) Unbounded,sans-serif;position:relative;z-index:1}
+.ring span{display:block;font-size:12.5px;color:var(--fgs);margin-top:6px}
+.ring.a{left:0;--c:linear-gradient(140deg,#ff8fd0,#b69cff);--g:rgba(255,143,208,.5);transform:translateX(calc((1 - var(--p,0)) * -30%))}
+.ring.b{right:0;--c:linear-gradient(140deg,#6fd6ff,#7dffcf);--g:rgba(111,214,255,.5);transform:translateX(calc((1 - var(--p,0)) * 30%))}
+.one{position:absolute;left:50%;bottom:0;transform:translateX(-50%) scale(calc(.8 + var(--p,0) * .2));opacity:calc((var(--p,0) - .55) * 3)}
+.hak ul{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:12px}
+.hak li{padding:16px 18px;border-radius:20px;color:var(--fgs)}
+.hak li b{display:block;color:var(--fg);font:600 17px Unbounded,sans-serif;letter-spacing:-.03em;margin-bottom:4px}
+@media(max-width:860px){.hak{grid-template-columns:1fr}.rings{order:-1}}
+</style>
+<section class="band" id="hak">
+<div class="wrap hak">
+<div><span class="eyebrow mono rv">Why licensing is messy</span><h2 class="h2 rv">One song,<br><span class="holo">two owners.</span></h2>
+<ul><li class="glass rv"><b>The composition</b>Melody and lyrics, owned by the songwriter or their publisher.</li><li class="glass rv"><b>The recording</b>The actual audio, owned by the label or producer.</li><li class="glass hb rv"><b>A Kliva licence</b>Commercial use needs a yes from both. Kliva gets both in one checkout.</li></ul></div>
+<div class="rings" id="rings" aria-label="Two rights merging into one Kliva licence"><div class="ring a"><div><b>Composition</b><span>Songwriter · publisher</span></div></div><div class="ring b"><div><b>Recording</b><span>Label · producer</span></div></div><span class="one btn h" style="pointer-events:none">One Kliva licence ✓</span></div>
+</div>
+</section>
+
+<style>
+.prices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:52px;perspective:900px}
+.card{padding:26px 22px;border-radius:28px;display:flex;flex-direction:column;gap:12px;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,1,.3,1);transform-style:preserve-3d;overflow:hidden}
+.card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at var(--mx,30%) var(--my,0%),rgba(255,255,255,.22),transparent 45%),linear-gradient(115deg,transparent 30%,rgba(255,143,208,.18) 42%,rgba(111,214,255,.18) 52%,rgba(125,255,207,.14) 60%,transparent 72%);background-size:100% 100%,250% 250%;background-position:0 0,var(--sx,100%) 0;mix-blend-mode:screen;transition:background-position .6s}
+.card .k{font:600 12px Geist,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--fgs)}
+.card .amt{font:700 clamp(28px,2.6vw,38px)/1 Unbounded,sans-serif;letter-spacing:-.05em}
+.card .amt small{display:block;font:400 13px Geist,sans-serif;letter-spacing:0;color:var(--dim);margin-top:8px}
+.card p{color:var(--fgs);font-size:15px}
+.card .btn{margin-top:auto}
+.card.best .tag{position:absolute;top:18px;right:18px;font:600 11px Geist,sans-serif;background:var(--holo);color:#0b0a12;border-radius:999px;padding:4px 10px}
+.offer{margin-top:28px;color:var(--fgs);font-size:15px}
+.offer b{color:var(--fg)}
+@media(max-width:1000px){.prices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.prices{grid-template-columns:1fr}}
+</style>
+<section class="band" id="harga">
+<div class="wrap">
+<span class="eyebrow mono rv">Pricing</span>
+<h2 class="h2 rv">Clear prices,<br><span class="holo">sized to you.</span></h2>
+<div class="prices" id="prices">
+<div class="card glass rv"><span class="k">Creator</span><p class="amt">$9<small>per month</small></p><p>Your own channels on every platform, unlimited downloads.</p><a class="btn" href="#daftar">Join</a></div>
+<div class="card glass hb best rv"><span class="tag">Popular</span><span class="k">Small business</span><p class="amt">$19<small>per month</small></p><p>Content and digital ads for your own business.</p><a class="btn h" href="#daftar">Join</a></div>
+<div class="card glass rv"><span class="k">Agency</span><p class="amt">$99<small>per month</small></p><p>Multiple clients and channels, paid ads included.</p><a class="btn" href="#daftar">Join</a></div>
+<div class="card glass rv"><span class="k">Campaign</span><p class="amt">$300–3,000<small>per song</small></p><p>Bigger songs for digital and TV, with our team handling the details.</p><a class="btn" href="#daftar">Talk to us</a></div>
+</div>
+<p class="offer"><b>Early access:</b> the first 100 people on the waitlist get 50% off a yearly plan at launch. Prices may change before launch.</p>
+</div>
+</section>
+
+<style>
+.mus{border-radius:36px;padding:clamp(28px,5vw,72px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center;overflow:hidden}
+.mus::after{content:"";position:absolute;right:-20%;top:-30%;width:70%;aspect-ratio:1;border-radius:50%;background:conic-gradient(#ff8fd0,#b69cff,#6fd6ff,#7dffcf,#fff19a,#ff8fd0);filter:blur(80px);opacity:.28;animation:spin 18s linear infinite;pointer-events:none}
+.pct{font:800 clamp(110px,17vw,250px)/.85 Unbounded,sans-serif;letter-spacing:-.08em}
+.mus h3{font-size:clamp(24px,2.6vw,34px);margin:22px 0 10px}
+.mus ul{list-style:none;padding:0;margin:0;display:grid;gap:10px;position:relative;z-index:1}
+.mus li{padding:14px 16px;border-radius:18px;color:var(--fgs)}
+.mus li b{display:block;color:var(--fg);font:600 16px Unbounded,sans-serif;letter-spacing:-.03em;margin-bottom:2px}
+@media(max-width:860px){.mus{grid-template-columns:1fr}}
+</style>
+<section class="band" id="musisi">
+<div class="wrap">
+<div class="mus glass hb rv">
+<div style="position:relative;z-index:1"><span class="eyebrow mono">For artists and labels</span><p class="pct holo"><span id="pct">0</span>%</p><h3>Your share of every licence.</h3><p style="color:var(--fgs);max-width:40ch">For the first 12 months, for artists and labels who join early.</p><a class="btn h" href="#daftar" style="margin-top:24px">List your songs</a></div>
+<ul><li class="glass"><b>Non-exclusive</b>Your songs stay yours. Sell them anywhere else too.</li><li class="glass"><b>You set the limits</b>Say no to categories like tobacco or political ads.</li><li class="glass"><b>Clear reporting</b>Every licence is logged and paid out monthly.</li><li class="glass"><b>Free to join</b>We only earn when your song gets licensed.</li></ul>
+</div>
+</div>
+</section>
+
+<style>
+.forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:48px}
+.frm{padding:clamp(22px,3vw,36px);border-radius:30px}
+.frm h3{font-size:clamp(22px,2.2vw,30px);margin-bottom:6px}
+.frm>p{color:var(--fgs);font-size:15px;margin-bottom:20px}
+.fld{display:block;margin-bottom:12px}
+.fld span{display:block;font-size:13px;color:var(--fgs);margin:0 0 6px 4px}
+input,select,textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:16px;color:var(--fg);font:500 16px Geist,sans-serif;padding:13px 16px;min-height:50px;transition:border-color .2s,box-shadow .2s}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--fgs) 50%),linear-gradient(135deg,var(--fgs) 50%,transparent 50%);background-position:calc(100% - 22px) 22px,calc(100% - 16px) 22px;background-size:6px 6px;background-repeat:no-repeat}
+select option{background:#13131c}
+input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(182,156,255,.8);box-shadow:0 0 0 4px rgba(182,156,255,.18)}
+textarea{min-height:92px;resize:vertical}
+.frm .btn{width:100%;margin-top:8px}
+.msg{font-size:14px;color:var(--fgs);margin-top:12px;min-height:20px}
+.msg a{font-weight:600;border-bottom:1px solid currentColor}
+@media(max-width:860px){.forms{grid-template-columns:1fr}}
+</style>
+<section class="band" id="daftar">
+<div class="wrap">
+<span class="eyebrow mono rv">Waitlist</span>
+<h2 class="h2 rv">Be first<br><span class="holo">in line.</span></h2>
+<div class="forms">
+<form class="frm glass hb rv" id="fBuyer" novalidate>
+<h3>I need music</h3><p>Brands, agencies, small businesses and creators.</p>
+<label class="fld"><span>Name</span><input name="nama" autocomplete="name"></label>
+<label class="fld"><span>You are</span><select name="tipe"><option>Content creator</option><option>Small business</option><option>Ad agency</option><option>Brand or company</option><option>Other</option></select></label>
+<label class="fld"><span>What you need music for</span><textarea name="butuh" placeholder="e.g. 30 second TikTok ad for a coffee brand, upbeat"></textarea></label>
+<button class="btn h" type="submit">Kirim melalui WhatsApp</button>
+<p class="msg" aria-live="polite"></p>
+</form>
+<form class="frm glass rv" id="fMusic" novalidate>
+<h3>I make music</h3><p>List your songs as one of the first artists on Kliva.</p>
+<label class="fld"><span>Artist or label name</span><input name="nama"></label>
+<label class="fld"><span>Link to your music</span><input name="link" type="url" placeholder="Spotify, YouTube or SoundCloud"></label>
+<label class="fld"><span>Who owns the rights?</span><select name="hak"><option>I own the song and the recording</option><option>A label or publisher owns part of it</option><option>Not sure</option></select></label>
+<button class="btn" type="submit">Kirim melalui WhatsApp</button>
+<p class="msg" aria-live="polite"></p>
+</form>
+</div>
+</div>
+</section>
+
+<style>
+.faq{display:grid;gap:10px;margin-top:40px;max-width:900px}
+details{border-radius:22px;padding:0 22px}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:20px 0;font:600 clamp(16px,1.6vw,20px)/1.3 Unbounded,sans-serif;letter-spacing:-.03em}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:400 26px Geist,sans-serif;transition:transform .3s;flex:none}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding:0 0 20px;color:var(--fgs);max-width:66ch}
+footer{padding:80px 0 34px;overflow:hidden}
+.big{font:800 clamp(120px,30vw,440px)/.8 Unbounded,sans-serif;letter-spacing:-.09em;margin-left:-.04em}
+.fbar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:28px;color:var(--dim)}
+</style>
+<section class="band" style="padding-bottom:0">
+<div class="wrap">
+<span class="eyebrow mono rv">FAQ</span>
+<h2 class="h2 rv">Got <span class="holo">questions?</span></h2>
+<div class="faq">
+<details class="glass rv"><summary>How is this different from stock music?</summary><p>Stock libraries sell music made for the library. Kliva licenses real songs by independent artists, the kind people actually listen to, with permission from whoever owns them.</p></details>
+<details class="glass rv"><summary>Does a licence cover every platform?</summary><p>It depends on the use you pick. Your certificate spells out the usage type, territory and term.</p></details>
+<details class="glass rv"><summary>Do artists give their rights to Kliva?</summary><p>No. It is non-exclusive. Artists keep their rights and can release or license their songs anywhere else.</p></details>
+<details class="glass rv"><summary>When does Kliva launch?</summary><p>We are signing up our first artists and early users now. People on the waitlist hear from us first.</p></details>
+</div>
+</div>
+</section>
+<footer><div class="wrap"><div class="big"><svg style="display:block;width:min(100%,900px);height:auto" role="img" aria-label="Kliva" width="900" height="342" viewBox="0 0 420 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="hft" x1="226" y1="128" x2="308" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0.00" stop-color="#FF8FD0"></stop><stop offset="0.25" stop-color="#B69CFF"></stop><stop offset="0.50" stop-color="#6FD6FF"></stop><stop offset="0.75" stop-color="#7DFFCF"></stop><stop offset="1.00" stop-color="#FFF19A"></stop></linearGradient>
+<linearGradient id="dft" x1="170" y1="18" x2="206" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0.00" stop-color="#FF8FD0"></stop><stop offset="0.25" stop-color="#B69CFF"></stop><stop offset="0.50" stop-color="#6FD6FF"></stop><stop offset="0.75" stop-color="#7DFFCF"></stop><stop offset="1.00" stop-color="#FFF19A"></stop></linearGradient></defs>
+<g stroke="#F5F4FA" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+<path d="M40 22 V130"></path><path d="M44 100 L98 60"></path><path d="M66 86 L102 130"></path>
+<path d="M145 22 V130"></path><path d="M188 80 V130"></path>
+<circle cx="362" cy="102" r="28"></circle><path d="M390 76 V130"></path></g>
+<path d="M228 96 L254 128 L306 52" stroke="url(#hft)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"></path>
+<circle cx="188" cy="34" r="18" fill="url(#dft)"></circle><circle cx="188" cy="34" r="5" fill="#060609"></circle>
+<circle cx="188" cy="34" r="11" stroke="#060609" stroke-opacity="0.25" stroke-width="1.5"></circle></svg></div><div class="fbar mono"><span>Music licensing for ads and creators</span><span id="contact"></span></div></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script>
+{
+  const WA = "6287885823014"; // Nomor WhatsApp resmi Kliva, format 62xxxxxxxxxx
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const waLink = t => WA ? "https://wa.me/" + WA + "?text=" + encodeURIComponent(t) : "";
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  let lenis = null;
+  if (window.Lenis && !RM) { lenis = new Lenis({lerp: .09}); const raf = t => { lenis.raf(t); requestAnimationFrame(raf); }; requestAnimationFrame(raf); }
+  document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener("click", e => { const el = document.querySelector(a.getAttribute("href")); if (el && lenis) { e.preventDefault(); lenis.scrollTo(el, {offset: -80}); } }));
+  const nav = document.getElementById("nav");
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), {threshold: .12});
+  const watch = root => root.querySelectorAll(".rv:not(.in)").forEach((el, i) => { el.style.transitionDelay = (i % 3) * .08 + "s"; io.observe(el); });
+  watch(document);
+
+  // ---------- audio ----------
+  let AC = null, master = null, an = null, fd = null, td = null;
+  const audio = () => { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .22; an = AC.createAnalyser(); an.fftSize = 256; fd = new Uint8Array(an.frequencyBinCount); td = new Uint8Array(an.fftSize); const c = AC.createDynamicsCompressor(); master.connect(c); c.connect(an); an.connect(AC.destination); } if (AC.state === "suspended") AC.resume(); return AC; };
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  const tone = (m, t, d, type, vol, cut) => { const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = type; o.frequency.value = hz(m); f.type = "lowpass"; f.frequency.value = cut || 3000; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + d + .05); };
+  const kick = (t, v = .7) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + .14); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .22); o.connect(g); g.connect(master); o.start(t); o.stop(t + .25); };
+  let nb = null; const hat = (t, v) => { if (!nb) { nb = AC.createBuffer(1, AC.sampleRate * .2, AC.sampleRate); const x = nb.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; } const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = nb; f.type = "highpass"; f.frequency.value = 7000; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .05); s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + .07); };
+
+  const TR = [
+    {t:"Morning Groove", a:"Sunday Static", g:"Funk", m:"Upbeat", bpm:128, p:"$900", root:62, mel:[0,4,7,4,9,7,4,2,0,2,4,7,9,12,9,7], bass:[0,0,5,7], kick:[0,3,6,8,11,14], kw:"morning coffee breakfast upbeat happy energy promo food drink cafe brand fun"},
+    {t:"Harbor at Dusk", a:"Nadira", g:"Indie", m:"Warm", bpm:92, p:"$300", root:57, mel:[12,11,7,4,7,9,7,4,2,4,7,9,7,4,2,0], bass:[0,5,3,7], kick:[0,8], kw:"sunset coffee chill cafe warm travel holiday beach romantic food vlog evening"},
+    {t:"City Lights", a:"Arsa", g:"Pop", m:"Driven", bpm:122, p:"$900", root:60, mel:[7,7,9,12,9,7,4,7,7,7,9,12,14,12,9,7], bass:[0,9,5,7], kick:[0,4,8,12], kw:"city sports running gym tech startup app car fashion night energy driven"},
+    {t:"Going Home", a:"Laras", g:"Soul", m:"Moving", bpm:104, p:"$300", root:64, mel:[0,1,4,5,7,5,4,1,0,1,4,7,8,7,5,4], bass:[0,0,5,5], kick:[0,6,8,14], kw:"holiday family home emotional moving christmas mother bank insurance house reunion"},
+    {t:"Block Party", a:"The Rally Kids", g:"Pop", m:"Festive", bpm:118, p:"$900", root:65, mel:[0,4,7,12,11,7,4,7,5,9,12,9,7,4,2,0], bass:[0,5,7,0], kick:[0,4,8,12], kw:"sale discount black friday promo party festive celebration birthday shopping launch"},
+    {t:"Small Steps", a:"Acoustic House", g:"Acoustic", m:"Calm", bpm:84, p:"$300", root:59, mel:[0,7,12,7,4,7,11,7,2,9,14,9,5,9,12,9], bass:[0,7,9,5], kick:[0], kw:"skincare beauty tutorial calm kids baby health education class yoga morning soft"}
+  ];
+  TR.forEach((x, i) => { let s = i * 97 + 13; x.bars = Array.from({length: 56}, (_, k) => { s = (s * 9301 + 49297) % 233280; return .25 + .75 * Math.abs(Math.sin(k * .35 + i)) * (.5 + s / 233280 * .5); }); });
+  const IC_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>', IC_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+  const card = (x, i, match) => '<article class="trk glass rv" data-i="' + i + '"><div class="disc" style="--h:' + (i * 60) + 'deg" aria-hidden="true"></div><div class="ti"><h3>' + esc(x.t) + (match ? '<span class="match">' + match + '% match</span>' : '') + '</h3><p>' + esc(x.a) + ' · ' + x.bpm + ' BPM</p><div class="tags"><span>' + esc(x.g) + '</span><span>' + esc(x.m) + '</span></div></div><canvas class="wv" aria-hidden="true"></canvas><div class="ta"><span class="pr">from ' + esc(x.p) + '</span><button type="button" class="btn play" aria-label="Play preview of ' + esc(x.t) + '">' + IC_PLAY + '</button><button type="button" class="btn h lic">Get licence</button></div></article>';
+  const list = document.getElementById("list");
+  list.innerHTML = TR.map((x, i) => card(x, i)).join(""); watch(list);
+
+  // waveforms
+  const drawWave = (cv, i, prog, live) => { const r = cv.getBoundingClientRect(); if (!r.width) return; const d = Math.min(devicePixelRatio, 2), W = Math.round(r.width * d), H = Math.round(r.height * d); if (cv.width !== W) { cv.width = W; cv.height = H; }
+    const x = cv.getContext("2d"), bars = TR[i].bars, n = bars.length, bw = W / n; x.clearRect(0, 0, W, H);
+    const g = x.createLinearGradient(0, 0, W, 0); ["#ff8fd0", "#b69cff", "#6fd6ff", "#7dffcf", "#fff19a"].forEach((c, k) => g.addColorStop(k / 4, c));
+    for (let k = 0; k < n; k++) { let v = bars[k]; if (live && fd) v = clamp(v * .5 + fd[(k * 2) % fd.length] / 255 * .8, .12, 1); const h = Math.max(3 * d, v * H * .92); x.fillStyle = k / n < prog ? g : "rgba(255,255,255,.2)"; const bx = k * bw + bw * .2, bwid = bw * .6; x.beginPath(); x.roundRect ? x.roundRect(bx, (H - h) / 2, bwid, h, bwid / 2) : x.rect(bx, (H - h) / 2, bwid, h); x.fill(); } };
+  const drawAll = () => document.querySelectorAll(".trk").forEach(el => drawWave(el.querySelector(".wv"), +el.dataset.i, 0, false));
+  requestAnimationFrame(drawAll); addEventListener("resize", drawAll);
+  document.fonts && document.fonts.ready.then(drawAll);
+
+  let cur = -1, timer = null, step = 0, nextT = 0, startT = 0;
+  const LOOP = 64;
+  const sched = () => { const x = TR[cur], sd = 60 / x.bpm / 2; while (nextT < AC.currentTime + .15) { const s = step % 16, t = nextT;
+      tone(x.root + x.mel[s], t, sd * 1.6, "triangle", .16, 3200); if (s % 4 === 0) tone(x.root - 24 + x.bass[s / 4], t, sd * 3.6, "sawtooth", .09, 600);
+      if (x.kick.includes(s)) kick(t); hat(t, s % 2 ? .05 : .02); nextT += sd; step++; } };
+  const sync = () => document.querySelectorAll(".trk").forEach(el => { const on = +el.dataset.i === cur; el.classList.toggle("on", on); const b = el.querySelector(".play"); b.innerHTML = on ? IC_PAUSE : IC_PLAY; b.setAttribute("aria-label", (on ? "Pause " : "Play preview of ") + TR[+el.dataset.i].t); if (!on) drawWave(el.querySelector(".wv"), +el.dataset.i, 0, false); });
+  const stop = () => { clearInterval(timer); timer = null; cur = -1; sync(); };
+  const play = i => { if (cur === i) { stop(); return; } clearInterval(timer); audio(); cur = i; step = 0; nextT = AC.currentTime + .05; startT = nextT; timer = setInterval(sched, 25); sync(); };
+  const prog = () => cur < 0 || !AC ? 0 : (((AC.currentTime - startT) / (60 / TR[cur].bpm / 2)) % LOOP) / LOOP;
+  document.addEventListener("click", e => { const tk = e.target.closest(".trk"); if (!tk) return; const i = +tk.dataset.i;
+    if (e.target.closest(".play")) play(i);
+    if (e.target.closest(".lic")) { const x = TR[i], href = waLink("Hi Kliva team, I'd like to license \"" + x.t + "\" by " + x.a + ". It's for: ");
+      if (href) location.href = href; else { const f = document.getElementById("fBuyer"); f.butuh.value = "Licence for \"" + x.t + "\" for "; lenis ? lenis.scrollTo(f, {offset: -100}) : f.scrollIntoView({behavior: "smooth"}); setTimeout(() => f.nama.focus({preventScroll: true}), 900); } } });
+
+  // ---------- demo search ----------
+  const q = document.getElementById("q"), res = document.getElementById("res");
+  const ideas = ["Upbeat TikTok ad for a coffee brand", "Emotional holiday video for a bank", "Black Friday sale, high energy", "Travel vlog at the beach, sunset", "Morning running content"];
+  let pi = 0, pc = 0, pdel = false, typing = true;
+  const typeLoop = () => { if (!typing) return; const s = ideas[pi]; pc += pdel ? -1 : 1; q.placeholder = s.slice(0, pc) + (pc % 2 ? "▍" : ""); if (!pdel && pc >= s.length) { pdel = true; return setTimeout(typeLoop, 1600); } if (pdel && pc <= 0) { pdel = false; pi = (pi + 1) % ideas.length; } setTimeout(typeLoop, pdel ? 25 : 55); };
+  RM ? (q.placeholder = ideas[0]) : typeLoop();
+  q.addEventListener("focus", () => { typing = false; q.placeholder = "Describe your content"; });
+  const search = text => { const words = text.toLowerCase().split(/[^a-z0-9.]+/).filter(w => w.length > 2);
+    const scored = TR.map((x, i) => { const kw = x.kw.split(" "); let s = 0; words.forEach(w => kw.forEach(k => { if (k === w) s += 3; else if (k.startsWith(w) || w.startsWith(k)) s += 1.5; })); if (x.m.toLowerCase().includes(text.toLowerCase())) s += 2; return {i, s}; }).sort((a, b) => b.s - a.s);
+    const hit = scored[0].s > 0; const top = scored.slice(0, 3);
+    res.innerHTML = '<div class="think"><i></i><i></i><i></i><span style="margin-left:8px">Finding matching songs…</span></div>';
+    setTimeout(() => { res.innerHTML = '<div class="lead"><span>' + (hit ? "Songs that fit “" + esc(text) + "”" : "Nothing fits exactly yet. Here are our general picks.") + '</span><span class="mono">Sample catalog</span></div>' + top.map((o, k) => card(TR[o.i], o.i, hit ? Math.round(clamp(97 - k * 6 - (scored[0].s - o.s), 71, 98)) : 0)).join("");
+      watch(res); requestAnimationFrame(() => { res.querySelectorAll(".trk").forEach(el => drawWave(el.querySelector(".wv"), +el.dataset.i, 0, false)); sync(); }); }, 900); };
+  document.getElementById("sform").addEventListener("submit", e => { e.preventDefault(); const v = q.value.trim() || ideas[pi]; q.value = v; search(v); });
+  document.getElementById("chips").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; typing = false; q.value = c.textContent; search(c.textContent); });
+
+  // ---------- scroll-driven ----------
+  const tl = document.getElementById("tl"), steps = [...tl.querySelectorAll(".stp")], rings = document.getElementById("rings");
+  const secP = (el, a, b) => { const r = el.getBoundingClientRect(), H = innerHeight; return clamp((H * a - r.top) / (r.height + H * b), 0, 1); };
+  let heroP = 0;
+  const onScroll = () => { nav.classList.toggle("solid", scrollY > 30); heroP = clamp(scrollY / innerHeight, 0, 1);
+    const p = secP(tl, .65, 0); tl.style.setProperty("--p", p); steps.forEach((s, k) => s.classList.toggle("lit", p > k / steps.length + .02));
+    rings.style.setProperty("--p", RM ? 1 : secP(rings, 1, .1) * 1.6 > 1 ? 1 : secP(rings, 1, .1) * 1.6); };
+  addEventListener("scroll", onScroll, {passive: true}); onScroll();
+
+  // holographic tilt cards
+  document.querySelectorAll(".card").forEach(c => { c.addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    c.style.setProperty("--rx", (.5 - y) * 12 + "deg"); c.style.setProperty("--ry", (x - .5) * 14 + "deg"); c.style.setProperty("--mx", x * 100 + "%"); c.style.setProperty("--my", y * 100 + "%"); c.style.setProperty("--sx", (1 - x) * 100 + "%"); });
+    c.addEventListener("pointerleave", () => { ["--rx", "--ry"].forEach(k => c.style.setProperty(k, "0deg")); }); });
+  new IntersectionObserver(es => es.forEach(e => e.target.style.setProperty("--sx", e.isIntersecting ? "0%" : "100%")), {threshold: .6}).observe(document.getElementById("prices"));
+  document.querySelectorAll(".card").forEach(c => new IntersectionObserver(es => es.forEach(e => c.style.setProperty("--sx", e.isIntersecting ? "0%" : "100%")), {threshold: .7}).observe(c));
+
+  // 70% counter
+  const pct = document.getElementById("pct"); let done = false;
+  new IntersectionObserver(es => { if (es[0].isIntersecting && !done) { done = true; if (RM) { pct.textContent = 70; return; } const a = performance.now(); const st = n => { const k = Math.min(1, (n - a) / 1600); pct.textContent = Math.round(70 * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(st); }; requestAnimationFrame(st); } }, {threshold: .4}).observe(pct);
+
+  // live waveform loop for the playing card
+  const waveLoop = () => { if (cur >= 0) { const p = prog(); document.querySelectorAll('.trk[data-i="' + cur + '"] .wv').forEach(cv => { an && an.getByteFrequencyData(fd); drawWave(cv, cur, p, true); }); } requestAnimationFrame(waveLoop); };
+  requestAnimationFrame(waveLoop);
+
+  // ---------- 3D hero ----------
+  const cv = document.getElementById("scene"), hint = document.getElementById("hint");
+  try {
+    if (!window.THREE) throw 0;
+    const R = new THREE.WebGLRenderer({canvas: cv, alpha: true, antialias: true});
+    R.setPixelRatio(Math.min(devicePixelRatio, 1.75)); R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
+    const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 100); cam.position.set(0, 0, 14);
+
+    // holographic environment
+    const ec = document.createElement("canvas"); ec.width = 1024; ec.height = 512; const ex = ec.getContext("2d");
+    ex.fillStyle = "#05050a"; ex.fillRect(0, 0, 1024, 512);
+    [["255,143,208", 120, 220, 230], ["182,156,255", 380, 140, 250], ["111,214,255", 640, 260, 240], ["125,255,207", 880, 170, 210], ["255,241,154", 520, 400, 190], ["255,255,255", 300, 70, 90], ["255,143,208", 1010, 300, 160], ["111,214,255", 10, 120, 140]].forEach(([c, x, y, r]) => { const g = ex.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, "rgba(" + c + ",1)"); g.addColorStop(1, "rgba(" + c + ",0)"); ex.fillStyle = g; ex.fillRect(0, 0, 1024, 512); });
+    const et = new THREE.CanvasTexture(ec); et.mapping = THREE.EquirectangularReflectionMapping; et.encoding = THREE.sRGBEncoding;
+    const pm = new THREE.PMREMGenerator(R); S.environment = pm.fromEquirectangular(et).texture;
+    S.add(new THREE.AmbientLight(0xffffff, .2));
+    const pl1 = new THREE.PointLight(0xff8fd0, 2, 20); pl1.position.set(-5, 3, 5); S.add(pl1);
+    const pl2 = new THREE.PointLight(0x6fd6ff, 2, 20); pl2.position.set(5, -2, 5); S.add(pl2);
+
+    const holo = (tint = 0xffffff, r = .14) => new THREE.MeshPhysicalMaterial({color: tint, metalness: 1, roughness: r, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: 1.4});
+    const rshape = (w, h, r) => { const s = new THREE.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; };
+    const rbox = (w, h, d, r, mat, bev = .06) => { const g = new THREE.ExtrudeGeometry(rshape(w, h, r), {depth: d, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 6, curveSegments: 16}); g.center(); return new THREE.Mesh(g, mat); };
+    const glowTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(.3, "rgba(255,255,255,.35)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+    const glow = (col, s, pos) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: col, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false})); sp.scale.set(s, s, 1); sp.position.copy(pos); return sp; };
+
+    const G = new THREE.Group(); S.add(G);
+
+    // vinyl
+    const vc = document.createElement("canvas"); vc.width = vc.height = 1024; const vx = vc.getContext("2d");
+    vx.fillStyle = "#0a0a10"; vx.fillRect(0, 0, 1024, 1024);
+    for (let r = 505; r > 190; r -= 3) { vx.strokeStyle = "rgba(255,255,255," + (r % 9 === 0 ? .1 : .035) + ")"; vx.lineWidth = 1.2; vx.beginPath(); vx.arc(512, 512, r, 0, 7); vx.stroke(); }
+    if (vx.createConicGradient) { const cg = vx.createConicGradient(0, 512, 512); ["#ff8fd0", "#b69cff", "#6fd6ff", "#7dffcf", "#fff19a", "#ff8fd0"].forEach((c, k) => cg.addColorStop(k / 5, c)); vx.fillStyle = cg; } else vx.fillStyle = "#b69cff";
+    vx.beginPath(); vx.arc(512, 512, 180, 0, 7); vx.fill();
+    vx.fillStyle = "#0b0a12"; vx.font = "700 74px Unbounded, Arial"; vx.textAlign = "center"; vx.fillText("kliva", 512, 536); vx.beginPath(); vx.arc(512, 512, 14, 0, 7); vx.fill();
+    const vt = new THREE.CanvasTexture(vc); vt.encoding = THREE.sRGBEncoding; vt.anisotropy = 8;
+    const vtop = new THREE.MeshPhysicalMaterial({map: vt, metalness: .55, roughness: .28, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1.2});
+    const vinylPivot = new THREE.Group(); vinylPivot.position.set(-1.9, .9, -1.2); vinylPivot.rotation.set(1.05, .25, .3);
+    const vinyl = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, .09, 128), [holo(0xffffff, .1), vtop, vtop]); vinylPivot.add(vinyl); G.add(vinylPivot);
+    G.add(glow(0xb69cff, 6.5, new THREE.Vector3(-1.9, .9, -2)));
+
+    // phone with live content screen
+    const phone = new THREE.Group(); phone.position.set(1.65, -.35, .7); phone.rotation.set(.04, -.38, .06); G.add(phone);
+    phone.add(rbox(2.15, 4.35, .2, .4, holo(0xf2f0ff, .12)));
+    const SW = 440, SH = 900, scv = document.createElement("canvas"); scv.width = SW; scv.height = SH; const sx = scv.getContext("2d");
+    const st = new THREE.CanvasTexture(scv); st.encoding = THREE.sRGBEncoding; st.anisotropy = 8;
+    const shape = rshape(1.98, 4.18, .3), sg = new THREE.ShapeGeometry(shape, 16); const uv = sg.attributes.uv, pos = sg.attributes.position; for (let k = 0; k < uv.count; k++) uv.setXY(k, pos.getX(k) / 1.98 + .5, pos.getY(k) / 4.18 + .5);
+    const screen = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({map: st, toneMapped: false})); screen.position.z = .17; phone.add(screen);
+    const isl = rbox(.5, .14, .02, .07, new THREE.MeshBasicMaterial({color: 0x000000}), .01); isl.position.set(0, 1.85, .19); phone.add(isl);
+    G.add(glow(0x6fd6ff, 6, new THREE.Vector3(1.65, -.3, -.4)));
+    const rr = (x, a, b, w, h, r) => { x.beginPath(); x.roundRect ? x.roundRect(a, b, w, h, r) : x.rect(a, b, w, h); };
+    const drawScreen = (t, level) => { const x = sx, playing = cur >= 0, tr = TR[playing ? cur : 0];
+      const g = x.createLinearGradient(0, 0, SW, SH); g.addColorStop(0, "#2b1450"); g.addColorStop(.55, "#3b1f5c"); g.addColorStop(1, "#0d3346"); x.fillStyle = g; x.fillRect(0, 0, SW, SH);
+      [[110 + Math.sin(t * .7) * 40, 260, 220, "255,143,208"], [330, 420 + Math.cos(t * .6) * 50, 240, "111,214,255"], [200, 690, 200, "255,241,154"]].forEach(([a, b, r, c]) => { const rg = x.createRadialGradient(a, b, 0, a, b, r); rg.addColorStop(0, "rgba(" + c + ",.55)"); rg.addColorStop(1, "rgba(" + c + ",0)"); x.fillStyle = rg; x.fillRect(0, 0, SW, SH); });
+      // product: coffee cup that bounces with the beat
+      const bounce = playing ? level * 40 : Math.sin(t * 2) * 4, cy = 420 - bounce;
+      x.save(); x.translate(220, cy); x.rotate(Math.sin(t * 1.4) * .06);
+      x.fillStyle = "rgba(255,255,255,.95)"; rr(x, -78, -70, 156, 170, 26); x.fill(); x.strokeStyle = "rgba(255,255,255,.95)"; x.lineWidth = 16; x.beginPath(); x.arc(86, 10, 36, -1.2, 1.2); x.stroke();
+      x.fillStyle = "#6b3d26"; rr(x, -66, -58, 132, 32, 14); x.fill(); x.fillStyle = "#2b1450"; x.font = "700 30px Unbounded, Arial"; x.textAlign = "center"; x.fillText("brew", 0, 40);
+      x.strokeStyle = "rgba(255,255,255,.5)"; x.lineWidth = 6; x.lineCap = "round"; for (let k = -1; k <= 1; k++) { x.beginPath(); x.moveTo(k * 34, -92); x.bezierCurveTo(k * 34 + 14, -116 - Math.sin(t * 3 + k) * 8, k * 34 - 14, -136, k * 34, -160); x.stroke(); }
+      x.restore();
+      x.textAlign = "left"; x.fillStyle = "#fff"; x.font = "600 26px Geist, Arial"; x.fillText("@morningbrew", 34, 92); x.font = "500 20px Geist, Arial"; x.fillStyle = "rgba(255,255,255,.7)"; x.fillText("Sponsored", 34, 122);
+      [["♥", 560], ["💬", 640], ["↗", 720]].forEach(([s, y]) => { x.fillStyle = "rgba(255,255,255,.16)"; x.beginPath(); x.arc(396, y, 28, 0, 7); x.fill(); x.fillStyle = "#fff"; x.font = "26px Arial"; x.textAlign = "center"; x.fillText(s, 396, y + 9); }); x.textAlign = "left";
+      x.fillStyle = "#fff"; x.font = "700 34px Unbounded, Arial"; x.fillText("Mornings,", 34, 640); x.fillText("sorted.", 34, 684);
+      // music pill
+      x.fillStyle = "rgba(0,0,0,.35)"; rr(x, 34, 714, 320, 50, 25); x.fill(); x.save(); rr(x, 34, 714, 320, 50, 25); x.clip(); x.fillStyle = "#fff"; x.font = "500 21px Geist, Arial"; const label = "♪  " + tr.t + " — " + tr.a + "      "; const lw = x.measureText(label).width, off = (t * 40) % lw; x.fillText(label + label, 54 - off, 746); x.restore();
+      // licensed badge
+      const hg = x.createLinearGradient(34, 0, 330, 0); ["#ff8fd0", "#b69cff", "#6fd6ff", "#7dffcf", "#fff19a"].forEach((c, k) => hg.addColorStop(k / 4, c)); x.fillStyle = hg; rr(x, 34, 782, 252, 46, 23); x.fill(); x.fillStyle = "#0b0a12"; x.font = "600 21px Geist, Arial"; x.fillText("✓  Licensed by Kliva", 54, 812);
+      // eq bars + progress
+      for (let k = 0; k < 5; k++) { const h = playing ? 10 + (fd ? fd[k * 6] / 255 : 0) * 34 : 8 + Math.abs(Math.sin(t * 2 + k)) * 6; x.fillStyle = "#fff"; rr(x, 322 + k * 12, 806 - h / 2, 7, h, 3); x.fill(); }
+      x.fillStyle = "rgba(255,255,255,.25)"; x.fillRect(0, SH - 10, SW, 4); x.fillStyle = hg; x.fillRect(0, SH - 10, SW * (playing ? prog() : (t * .05) % 1), 4);
+      st.needsUpdate = true; };
+
+    // sound stream: vinyl -> phone
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-1.9, .9, -1.1), new THREE.Vector3(-1.2, 2.1, .2), new THREE.Vector3(.1, 1.2, 1.2), new THREE.Vector3(.7, .2, 1.2), new THREE.Vector3(1.5, -.2, 1.05)]);
+    const N = 90, ig = new THREE.SphereGeometry(1, 18, 14), im = new THREE.MeshPhysicalMaterial({color: 0xffffff, metalness: .7, roughness: .15, clearcoat: 1, envMapIntensity: 1.6});
+    const dots = new THREE.InstancedMesh(ig, im, N); const col = new THREE.Color(), dm = new THREE.Object3D();
+    for (let k = 0; k < N; k++) dots.setColorAt(k, col.setHSL((k / N * .9 + .85) % 1, .85, .72)); dots.instanceColor.needsUpdate = true; G.add(dots);
+
+    // floating holographic notes
+    const noteGeo = (() => { const head = new THREE.Shape(); head.absellipse(0, 0, .3, .22, 0, Math.PI * 2, false, -.35); const stem = new THREE.Shape(); stem.moveTo(.22, .02); stem.lineTo(.3, .02); stem.lineTo(.3, 1.05); stem.lineTo(.22, 1.05); const flag = new THREE.Shape(); flag.moveTo(.22, 1.05); flag.quadraticCurveTo(.55, .95, .62, .62); flag.quadraticCurveTo(.5, .82, .26, .85);
+      const g = new THREE.ExtrudeGeometry([head, stem, flag], {depth: .12, bevelEnabled: true, bevelThickness: .05, bevelSize: .04, bevelSegments: 4, curveSegments: 20}); g.center(); return g; })();
+    const notes = [[-3.3, -1.2, .2, 0xffd6f0], [.2, 2.6, -.8, 0xd9f6ff], [3.4, 1.9, -.6, 0xfff7c9]].map(([a, b, c, tint], k) => { const m = new THREE.Mesh(noteGeo, holo(tint, .12)); m.position.set(a, b, c); m.userData = {y: b, k}; m.scale.setScalar(k === 1 ? .8 : 1); G.add(m); return m; });
+
+    // interaction
+    let vis = true, mx = 0, drag = false, px = 0, moved = 0, vy = 0, ry = 0, burst = 0, level = 0;
+    const size = () => { const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; R.setSize(w, h, false); cam.aspect = w / h; const narrow = w / h < 1; cam.fov = narrow ? 42 : 30; cam.position.z = narrow ? 15.5 : 14; G.position.x = narrow ? .15 : 0; G.scale.setScalar(narrow ? .82 : 1); cam.updateProjectionMatrix(); };
+    size(); new ResizeObserver(size).observe(cv);
+    addEventListener("pointermove", e => { mx = e.clientX / innerWidth - .5; if (drag) { const dx = e.clientX - px; px = e.clientX; moved += Math.abs(dx); vy = dx * .006; ry += vy; } }, {passive: true});
+    cv.addEventListener("pointerdown", e => { drag = true; px = e.clientX; moved = 0; vy = 0; });
+    addEventListener("pointerup", () => { if (drag && moved < 6) { play(cur >= 0 ? cur : 0); burst = 1; hint.style.opacity = 0; } else if (drag && moved > 30) hint.style.opacity = 0; drag = false; });
+    addEventListener("pointercancel", () => { drag = false; });
+
+    new IntersectionObserver(es => { const was = vis; vis = es[0].isIntersecting; if (vis && !was) requestAnimationFrame(loop); }).observe(cv);
+    const clock = new THREE.Clock(); let fr = 0;
+    const loop = () => { const dt = Math.min(.05, clock.getDelta()), t = clock.elapsedTime; fr++;
+      if (an && cur >= 0) { an.getByteFrequencyData(fd); let s = 0; for (let k = 0; k < 24; k++) s += fd[k]; level += (s / 24 / 255 - level) * .3; } else level *= .92;
+      burst *= .94;
+      if (!drag) { vy *= .93; ry += vy; ry += (0 - ry) * .025; }
+      G.rotation.y = clamp(ry, -1.2, 1.2) + mx * .18 + Math.sin(t * .3) * .05; G.rotation.x = heroP * .35; G.position.y = heroP * 1.6;
+      vinyl.rotation.y -= (cur >= 0 ? .05 : .012) + burst * .2;
+      phone.position.y = -.35 + Math.sin(t * .9) * .08; phone.rotation.z = .06 + Math.sin(t * .7) * .02;
+      const speed = cur >= 0 ? .16 : .06;
+      for (let k = 0; k < N; k++) { const u = (k / N + t * speed) % 1, p = curve.getPointAt(u); const w = Math.sin(u * 18 - t * 4) * (.12 + level * .5);
+        dm.position.set(p.x, p.y + w, p.z + Math.cos(u * 14 + t * 3) * .1); const sc = (.035 + .05 * Math.sin(u * Math.PI)) * (1 + level * 1.8 + burst * 1.2); dm.scale.setScalar(sc); dm.updateMatrix(); dots.setMatrixAt(k, dm.matrix); }
+      dots.instanceMatrix.needsUpdate = true;
+      notes.forEach(m => { const k = m.userData.k; m.position.y = m.userData.y + Math.sin(t * .9 + k * 2) * .2 + level * .3; m.rotation.y = t * .5 + k; m.rotation.z = Math.sin(t * .7 + k) * .25; });
+      if (fr % 2 === 0) drawScreen(t, level);
+      R.render(S, cam); if (vis && !RM) requestAnimationFrame(loop); };
+    drawScreen(0, 0); loop();
+  } catch (e) { hint.style.display = "none"; }
+
+  // ---------- forms -> WhatsApp ----------
+  document.getElementById("contact").textContent = WA ? "WhatsApp +" + WA : "Reach us through the forms above";
+  const hook = (id, build) => { const f = document.getElementById(id), msg = f.querySelector(".msg");
+    f.addEventListener("submit", async e => { e.preventDefault(); const d = Object.fromEntries(new FormData(f));
+      if (!String(d.nama || "").trim()) { msg.textContent = "Please add your name first."; f.querySelector("[name=nama]").focus(); return; }
+      const text = build(d), href = waLink(text);
+      if (href) msg.innerHTML = 'Thanks! <a href="' + esc(href) + '" target="_blank" rel="noopener">Open WhatsApp to send it</a>';
+      else { try { await navigator.clipboard.writeText(text); msg.textContent = "Thanks! Your message is copied. Send it to Kliva's official contact."; } catch { msg.textContent = text; } } }); };
+  hook("fBuyer", d => "Hi Kliva team, I'd like to join the waitlist.\nName: " + d.nama + "\nI am: " + d.tipe + "\nI need music for: " + (d.butuh || "-"));
+  hook("fMusic", d => "Hi Kliva team, I make music and want to join.\nName: " + d.nama + "\nMusic: " + (d.link || "-") + "\nRights: " + d.hak);
+}
+</script>
+</body>
+</html>
