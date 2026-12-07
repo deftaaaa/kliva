@@ -1,0 +1,233 @@
+import express from "express";
+import multer from "multer";
+import path from "node:path";
+import { mkdirSync, existsSync } from "node:fs";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { config, TIERS } from "./config.mjs";
+import { newId, getSong, liveSongs } from "./db.mjs";
+import { search } from "./search.mjs";
+import { createPayment, providerName, midtransSignatureOk, midtransStatus } from "./payments.mjs";
+import { issueLicence, checkLicence, licencePdf, signingKeys } from "./licence.mjs";
+import { page, notFound, esc, idr } from "./views.mjs";
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
+
+export function createApp(db, deps = {}) {
+  const app = express();
+  const uploadDir = path.join(config.dataDir, "uploads");
+  mkdirSync(uploadDir, { recursive: true });
+  const upload = multer({
+    storage: multer.diskStorage({
+      destination: uploadDir,
+      filename: (_req, file, cb) => cb(null, randomBytes(12).toString("hex") + (path.extname(file.originalname).toLowerCase() === ".wav" ? ".wav" : ".mp3")),
+    }),
+    limits: { fileSize: 40 * 1024 * 1024, files: 1 },
+    fileFilter: (_req, file, cb) => cb(null, /^audio\/(mpeg|mp3|wav|x-wav|wave)$/.test(file.mimetype) && /\.(mp3|wav)$/i.test(file.originalname)),
+  });
+
+  app.disable("x-powered-by");
+  app.use(express.json({ limit: "100kb" }));
+  app.use(express.urlencoded({ extended: false, limit: "100kb" }));
+  app.use("/media", express.static(uploadDir, { fallthrough: false, maxAge: "1d" }));
+
+  // ---------- website + API ----------
+  app.get("/", (_req, res) => existsSync(config.websiteFile) ? res.sendFile(config.websiteFile) : res.redirect("/artist"));
+  app.get("/api/health", (_req, res) => res.json({ ok: true, search: config.xaiKey ? "grok" : "keyword", payments: providerName() }));
+  app.get("/api/songs", (_req, res) => res.json({ songs: liveSongs(db) }));
+  app.post("/api/search", async (req, res) => {
+    const brief = clean(req.body?.brief, 500);
+    if (!brief) return res.status(400).json({ error: "Describe what you need music for." });
+    res.json(await search(brief, liveSongs(db), deps));
+  });
+  app.get("/licence-public-key.pem", (_req, res) => res.type("text/plain").send(signingKeys().publicPem));
+
+  // ---------- artist upload ----------
+  const artistForm = (err = "", v = {}) => page("List your songs", `
+    <h1>List your song on Kliva</h1>
+    <p class="mut">Non-exclusive. You keep your rights. Early partners get ${config.artistShare * 100}% of every licence for 12 months. We review every song before it goes live.</p>
+    ${err ? `<p class="err">${esc(err)}</p>` : ""}
+    <form class="card" method="post" action="/artist" enctype="multipart/form-data">
+      <label>Artist or label name<input name="artist" required maxlength="100" value="${esc(v.artist)}"></label>
+      <label>Email (for payouts and contact)<input name="email" type="email" required value="${esc(v.email)}"></label>
+      <label>Song title<input name="title" required maxlength="120" value="${esc(v.title)}"></label>
+      <label>Genre<input name="genre" maxlength="40" placeholder="Pop, Indie, Funk…" value="${esc(v.genre)}"></label>
+      <label>Mood<input name="mood" maxlength="40" placeholder="Upbeat, Calm, Warm…" value="${esc(v.mood)}"></label>
+      <label>BPM<input name="bpm" type="number" min="30" max="250" value="${esc(v.bpm)}"></label>
+      <label>Tags, comma separated (what is it good for?)<input name="tags" maxlength="300" placeholder="coffee, morning, travel vlog" value="${esc(v.tags)}"></label>
+      <label>Audio file (MP3 or WAV, max 40 MB)<input name="audio" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" required></label>
+      <label class="chk"><input type="checkbox" name="owns_composition" value="1" required> I own or control the composition (songwriting) rights.</label>
+      <label class="chk"><input type="checkbox" name="owns_master" value="1" required> I own or control the master recording rights.</label>
+      <label class="chk"><input type="checkbox" name="agree" value="1" required> I let Kliva license this song non-exclusively on my behalf.</label>
+      <button class="btn" type="submit">Submit for review</button>
+    </form>`);
+  app.get("/artist", (_req, res) => res.send(artistForm()));
+  app.post("/artist", (req, res, next) => upload.single("audio")(req, res, (e) => e ? res.status(400).send(artistForm(e.message, req.body || {})) : next()), (req, res) => {
+    const b = req.body;
+    const v = { artist: clean(b.artist, 100), email: clean(b.email, 200).toLowerCase(), title: clean(b.title, 120), genre: clean(b.genre, 40), mood: clean(b.mood, 40), bpm: clean(b.bpm, 3), tags: clean(b.tags, 300) };
+    const err = !v.artist || !v.title ? "Artist name and song title are required."
+      : !EMAIL.test(v.email) ? "Please enter a valid email."
+      : !req.file ? "Please attach an MP3 or WAV file."
+      : !(b.owns_composition && b.owns_master && b.agree) ? "Please confirm you control both rights." : "";
+    if (err) return res.status(400).send(artistForm(err, v));
+    let artist = db.prepare("SELECT * FROM artists WHERE email = ?").get(v.email);
+    if (!artist) { const id = newId("art"); db.prepare("INSERT INTO artists (id, name, email) VALUES (?, ?, ?)").run(id, v.artist, v.email); artist = { id }; }
+    const id = newId("song");
+    const tags = v.tags.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 12);
+    const bpm = Number(v.bpm) >= 30 && Number(v.bpm) <= 250 ? Math.round(Number(v.bpm)) : null;
+    db.prepare(`INSERT INTO songs (id, artist_id, title, genre, mood, bpm, tags, audio_file, owns_composition, owns_master, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'pending')`).run(id, artist.id, v.title, v.genre || null, v.mood || null, bpm, JSON.stringify(tags), req.file.filename);
+    res.status(201).send(page("Thanks", `<h1>Thanks, “${esc(v.title)}” is in review.</h1>
+      <p class="mut">We'll email ${esc(v.email)} when it goes live in search. Reference: <code>${id}</code></p>
+      <a class="btn ghost" href="/artist">Add another song</a>`));
+  });
+
+  // ---------- checkout ----------
+  const checkoutForm = (song, err = "", v = {}) => page(`License ${song.title}`, `
+    <h1>License “${esc(song.title)}”</h1>
+    <p class="mut">by ${esc(song.artist)} · ${esc(song.genre || "")}${song.bpm ? ` · ${song.bpm} BPM` : ""}. One licence covers the composition and the recording.</p>
+    ${song.preview ? `<audio controls src="${esc(song.preview)}" style="width:100%"></audio>` : ""}
+    ${err ? `<p class="err">${esc(err)}</p>` : ""}
+    <form class="card" method="post" action="/checkout/${esc(song.id)}">
+      ${Object.entries(TIERS).map(([k, t], i) => `<label class="tier"><input type="radio" name="tier" value="${k}" ${(v.tier ? v.tier === k : i === 0) ? "checked" : ""}>
+        <b>${esc(t.name)} · ${idr(t.priceIdr)}</b><br><span class="mut">${esc(t.usage)} ${esc(t.term)}.</span></label>`).join("")}
+      <label>Your name<input name="name" required maxlength="100" value="${esc(v.name)}"></label>
+      <label>Email (we send the licence here)<input name="email" type="email" required value="${esc(v.email)}"></label>
+      <label>Company or brand (optional, shown on the licence)<input name="company" maxlength="120" value="${esc(v.company)}"></label>
+      <label>Project (optional)<input name="project" maxlength="200" placeholder="e.g. Ramadan TikTok campaign" value="${esc(v.project)}"></label>
+      <button class="btn" type="submit">Continue to payment</button>
+      <p class="mut" style="font-size:13px">Payment by ${providerName() === "midtrans" ? "Midtrans (QRIS, e-wallet, VA, cards)" : "test mode, no real money"}.</p>
+    </form>`);
+  app.get("/checkout/:songId", (req, res) => {
+    const song = getSong(db, req.params.songId);
+    if (!song || song.status !== "live") return res.status(404).send(notFound("Song"));
+    res.send(checkoutForm(song));
+  });
+  app.post("/checkout/:songId", async (req, res) => {
+    const song = getSong(db, req.params.songId);
+    if (!song || song.status !== "live") return res.status(404).send(notFound("Song"));
+    const v = { tier: clean(req.body.tier, 20), name: clean(req.body.name, 100), email: clean(req.body.email, 200).toLowerCase(), company: clean(req.body.company, 120), project: clean(req.body.project, 200) };
+    const tier = TIERS[v.tier];
+    const err = !tier ? "Pick a plan." : !v.name ? "Your name is required." : !EMAIL.test(v.email) ? "Please enter a valid email." : "";
+    if (err) return res.status(400).send(checkoutForm(song, err, v));
+    const order = { id: newId("ord"), amount_idr: tier.priceIdr, buyer_name: v.name, buyer_email: v.email };
+    db.prepare(`INSERT INTO orders (id, song_id, tier, amount_idr, artist_share_idr, buyer_name, buyer_email, buyer_company, project, provider)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(order.id, song.id, v.tier, tier.priceIdr, Math.floor(tier.priceIdr * Math.round(config.artistShare * 100) / 100),
+      v.name, v.email, v.company || null, v.project || null, providerName());
+    try {
+      const { redirectUrl, ref } = await createPayment(order, song, deps);
+      if (ref) db.prepare("UPDATE orders SET provider_ref = ? WHERE id = ?").run(ref, order.id);
+      res.redirect(303, redirectUrl);
+    } catch (e) {
+      console.error("createPayment failed:", e.message);
+      db.prepare("UPDATE orders SET status = 'failed' WHERE id = ?").run(order.id);
+      res.status(502).send(checkoutForm(song, "We couldn't start the payment. Please try again in a minute.", v));
+    }
+  });
+
+  const markPaid = (orderId) => {
+    db.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now') WHERE id = ? AND status = 'pending'").run(orderId);
+    return issueLicence(db, orderId);
+  };
+
+  // Mock gateway, development only.
+  app.get("/pay/mock/:orderId", (req, res) => {
+    const o = db.prepare("SELECT * FROM orders WHERE id = ?").get(req.params.orderId);
+    if (!config.allowMockPayments || !o || o.provider !== "mock") return res.status(404).send(notFound("Payment"));
+    res.send(page("Test payment", `<h1>Test payment</h1><p class="mut">No real money moves. This page stands in for Midtrans while no keys are set.</p>
+      <div class="card"><p>Order <code>${esc(o.id)}</code><br><b>${idr(o.amount_idr)}</b></p>
+      <form method="post"><button class="btn" type="submit">Pay (test)</button></form></div>`));
+  });
+  app.post("/pay/mock/:orderId", (req, res) => {
+    const o = db.prepare("SELECT * FROM orders WHERE id = ?").get(req.params.orderId);
+    if (!config.allowMockPayments || !o || o.provider !== "mock") return res.status(404).send(notFound("Payment"));
+    markPaid(o.id);
+    res.redirect(303, `/order/${o.id}`);
+  });
+
+  // Midtrans HTTP notification. Set this URL as "Payment Notification URL" in the Midtrans dashboard.
+  app.post("/api/payments/midtrans/notify", (req, res) => {
+    const n = req.body || {};
+    if (!midtransSignatureOk(n)) return res.status(401).json({ error: "bad signature" });
+    const o = db.prepare("SELECT * FROM orders WHERE id = ?").get(String(n.order_id));
+    if (!o) return res.status(404).json({ error: "unknown order" });
+    if (Math.round(Number(n.gross_amount)) !== o.amount_idr) return res.status(400).json({ error: "amount mismatch" });
+    const status = midtransStatus(n);
+    if (status === "paid") markPaid(o.id);
+    else if (status !== "pending" && o.status === "pending") db.prepare("UPDATE orders SET status = ? WHERE id = ?").run(status, o.id);
+    res.json({ ok: true });
+  });
+
+  app.get("/order/:orderId", (req, res) => {
+    const o = db.prepare("SELECT o.*, s.title FROM orders o JOIN songs s ON s.id = o.song_id WHERE o.id = ?").get(req.params.orderId);
+    if (!o) return res.status(404).send(notFound("Order"));
+    const lic = db.prepare("SELECT id FROM licences WHERE order_id = ?").get(o.id);
+    const body = lic
+      ? `<h1 class="ok">Paid. Your licence is ready.</h1><p>“${esc(o.title)}”, ${esc(TIERS[o.tier]?.name)} plan, ${idr(o.amount_idr)}.</p>
+         <a class="btn" href="/licences/${lic.id}.pdf">Download licence (PDF)</a> <a class="btn ghost" href="/verify/${lic.id}">Verify page</a>
+         <p class="mut">Licence ID <code>${lic.id}</code>. Keep this page's link: it's your receipt.</p>`
+      : o.status === "pending"
+        ? `<h1>Waiting for payment…</h1><p class="mut">This page refreshes by itself. If you already paid, it can take a minute.</p><script>setTimeout(()=>location.reload(),4000)</script>`
+        : `<h1 class="bad">Payment ${esc(o.status)}</h1><p><a href="/checkout/${esc(o.song_id)}">Try again</a></p>`;
+    res.send(page("Your order", body));
+  });
+
+  // ---------- licences ----------
+  const getLic = (id) => db.prepare("SELECT * FROM licences WHERE id = ?").get(id);
+  app.get("/licences/:id.pdf", async (req, res) => {
+    const row = getLic(req.params.id);
+    if (!row) return res.status(404).send(notFound("Licence"));
+    res.type("application/pdf").set("Content-Disposition", `inline; filename="kliva-licence-${row.id}.pdf"`).send(await licencePdf(row));
+  });
+  app.get("/api/licences/:id", (req, res) => {
+    const r = checkLicence(getLic(req.params.id));
+    if (!r.found) return res.status(404).json({ found: false });
+    const { licensee, ...pub } = r.licence; // licensee email stays private
+    res.json({ ...r, licence: { ...pub, licensee: { name: licensee.name, company: licensee.company } } });
+  });
+  app.get("/verify", (req, res) => req.query.id ? res.redirect(`/verify/${encodeURIComponent(clean(req.query.id, 40))}`) : res.send(page("Verify a licence", `
+    <h1>Verify a Kliva licence</h1><form class="card" method="get"><label>Licence ID<input name="id" placeholder="KLV-…" required></label><button class="btn">Check</button></form>`)));
+  app.get("/verify/:id", (req, res) => {
+    const r = checkLicence(getLic(req.params.id));
+    if (!r.found) return res.status(404).send(page("Not found", `<h1 class="bad">No licence with this ID</h1><p class="mut">Check the ID on the PDF, or the licence may be fake.</p>`));
+    const L = r.licence;
+    res.send(page(`Licence ${L.licence_id}`, `
+      <h1 class="${r.valid ? "ok" : "bad"}">${r.valid ? "✓ Valid licence" : r.signatureOk ? "Licence " + esc(r.status) : "✗ Signature does not match"}</h1>
+      <div class="card"><table>
+        <tr><th>Licence ID</th><td><code>${esc(L.licence_id)}</code></td></tr>
+        <tr><th>Song</th><td>“${esc(L.song.title)}” by ${esc(L.song.artist)}</td></tr>
+        <tr><th>Licensee</th><td>${esc([L.licensee.name, L.licensee.company].filter(Boolean).join(", "))}</td></tr>
+        <tr><th>Plan</th><td>${esc(TIERS[L.tier]?.name || L.tier)}: ${esc(L.usage)}</td></tr>
+        <tr><th>Term</th><td>${esc(L.term)}</td></tr>
+        <tr><th>Issued</th><td>${esc(L.issued_at.slice(0, 10))}</td></tr>
+      </table></div>
+      <p class="mut" style="font-size:13px">Signed with Ed25519. Public key: <a href="/licence-public-key.pem">/licence-public-key.pem</a></p>`));
+  });
+
+  // ---------- admin: approve uploads ----------
+  const isAdmin = (t) => { const a = Buffer.from(String(t || "")), b = Buffer.from(config.adminToken); return config.adminToken.length >= 16 && a.length === b.length && timingSafeEqual(a, b); };
+  app.get("/admin", (req, res) => {
+    if (!isAdmin(req.query.token)) return res.status(404).send(notFound());
+    const songs = db.prepare("SELECT s.*, a.name AS artist, a.email FROM songs s JOIN artists a ON a.id = s.artist_id WHERE s.status = 'pending' ORDER BY s.created_at").all();
+    const orders = db.prepare("SELECT o.*, s.title FROM orders o JOIN songs s ON s.id = o.song_id ORDER BY o.created_at DESC LIMIT 50").all();
+    const tok = esc(req.query.token);
+    res.send(page("Admin", `<h1>Songs waiting for review (${songs.length})</h1>
+      ${songs.map((s) => `<div class="card"><b>${esc(s.title)}</b> · ${esc(s.artist)} &lt;${esc(s.email)}&gt;<br>
+        <span class="mut">${esc(s.genre || "")} ${esc(s.mood || "")} ${s.bpm || ""} BPM</span> ${JSON.parse(s.tags).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}
+        ${s.audio_file ? `<audio controls src="/media/${esc(s.audio_file)}" style="width:100%;margin-top:8px"></audio>` : ""}
+        <form method="post" action="/admin/songs/${esc(s.id)}?token=${tok}" style="display:flex;gap:8px">
+          <button class="btn" name="status" value="live">Approve</button><button class="btn ghost" name="status" value="rejected">Reject</button></form></div>`).join("") || `<p class="mut">Nothing to review.</p>`}
+      <h1>Recent orders</h1><div class="card"><table><tr><th>Order</th><th>Song</th><th>Amount</th><th>Artist 70%</th><th>Status</th></tr>
+      ${orders.map((o) => `<tr><td><a href="/order/${esc(o.id)}">${esc(o.id)}</a><br><span class="mut">${esc(o.buyer_email)}</span></td><td>${esc(o.title)}</td><td>${idr(o.amount_idr)}</td><td>${idr(o.artist_share_idr)}</td><td>${esc(o.status)}</td></tr>`).join("")}</table></div>`));
+  });
+  app.post("/admin/songs/:id", (req, res) => {
+    if (!isAdmin(req.query.token)) return res.status(404).send(notFound());
+    const status = req.body.status === "live" ? "live" : "rejected";
+    db.prepare("UPDATE songs SET status = ? WHERE id = ?").run(status, req.params.id);
+    res.redirect(303, `/admin?token=${encodeURIComponent(req.query.token)}`);
+  });
+
+  app.use((_req, res) => res.status(404).send(notFound()));
+  app.use((err, _req, res, _next) => { console.error(err); res.status(500).send(page("Error", "<h1>Something went wrong</h1>")); });
+  return app;
+}

@@ -374,12 +374,12 @@ footer{padding:80px 0 34px;overflow:hidden}
   let nb = null; const hat = (t, v) => { if (!nb) { nb = AC.createBuffer(1, AC.sampleRate * .2, AC.sampleRate); const x = nb.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; } const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = nb; f.type = "highpass"; f.frequency.value = 7000; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .05); s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + .07); };
 
   const TR = [
-    {t:"Morning Groove", a:"Sunday Static", g:"Funk", m:"Upbeat", bpm:128, p:"$900", root:62, mel:[0,4,7,4,9,7,4,2,0,2,4,7,9,12,9,7], bass:[0,0,5,7], kick:[0,3,6,8,11,14], kw:"morning coffee breakfast upbeat happy energy promo food drink cafe brand fun"},
-    {t:"Harbor at Dusk", a:"Nadira", g:"Indie", m:"Warm", bpm:92, p:"$300", root:57, mel:[12,11,7,4,7,9,7,4,2,4,7,9,7,4,2,0], bass:[0,5,3,7], kick:[0,8], kw:"sunset coffee chill cafe warm travel holiday beach romantic food vlog evening"},
-    {t:"City Lights", a:"Arsa", g:"Pop", m:"Driven", bpm:122, p:"$900", root:60, mel:[7,7,9,12,9,7,4,7,7,7,9,12,14,12,9,7], bass:[0,9,5,7], kick:[0,4,8,12], kw:"city sports running gym tech startup app car fashion night energy driven"},
-    {t:"Going Home", a:"Laras", g:"Soul", m:"Moving", bpm:104, p:"$300", root:64, mel:[0,1,4,5,7,5,4,1,0,1,4,7,8,7,5,4], bass:[0,0,5,5], kick:[0,6,8,14], kw:"holiday family home emotional moving christmas mother bank insurance house reunion"},
-    {t:"Block Party", a:"The Rally Kids", g:"Pop", m:"Festive", bpm:118, p:"$900", root:65, mel:[0,4,7,12,11,7,4,7,5,9,12,9,7,4,2,0], bass:[0,5,7,0], kick:[0,4,8,12], kw:"sale discount black friday promo party festive celebration birthday shopping launch"},
-    {t:"Small Steps", a:"Acoustic House", g:"Acoustic", m:"Calm", bpm:84, p:"$300", root:59, mel:[0,7,12,7,4,7,11,7,2,9,14,9,5,9,12,9], bass:[0,7,9,5], kick:[0], kw:"skincare beauty tutorial calm kids baby health education class yoga morning soft"}
+    {id:"morning-groove", t:"Morning Groove", a:"Sunday Static", g:"Funk", m:"Upbeat", bpm:128, p:"$900", root:62, mel:[0,4,7,4,9,7,4,2,0,2,4,7,9,12,9,7], bass:[0,0,5,7], kick:[0,3,6,8,11,14], kw:"morning coffee breakfast upbeat happy energy promo food drink cafe brand fun"},
+    {id:"harbor-at-dusk", t:"Harbor at Dusk", a:"Nadira", g:"Indie", m:"Warm", bpm:92, p:"$300", root:57, mel:[12,11,7,4,7,9,7,4,2,4,7,9,7,4,2,0], bass:[0,5,3,7], kick:[0,8], kw:"sunset coffee chill cafe warm travel holiday beach romantic food vlog evening"},
+    {id:"city-lights", t:"City Lights", a:"Arsa", g:"Pop", m:"Driven", bpm:122, p:"$900", root:60, mel:[7,7,9,12,9,7,4,7,7,7,9,12,14,12,9,7], bass:[0,9,5,7], kick:[0,4,8,12], kw:"city sports running gym tech startup app car fashion night energy driven"},
+    {id:"going-home", t:"Going Home", a:"Laras", g:"Soul", m:"Moving", bpm:104, p:"$300", root:64, mel:[0,1,4,5,7,5,4,1,0,1,4,7,8,7,5,4], bass:[0,0,5,5], kick:[0,6,8,14], kw:"holiday family home emotional moving christmas mother bank insurance house reunion"},
+    {id:"block-party", t:"Block Party", a:"The Rally Kids", g:"Pop", m:"Festive", bpm:118, p:"$900", root:65, mel:[0,4,7,12,11,7,4,7,5,9,12,9,7,4,2,0], bass:[0,5,7,0], kick:[0,4,8,12], kw:"sale discount black friday promo party festive celebration birthday shopping launch"},
+    {id:"small-steps", t:"Small Steps", a:"Acoustic House", g:"Acoustic", m:"Calm", bpm:84, p:"$300", root:59, mel:[0,7,12,7,4,7,11,7,2,9,14,9,5,9,12,9], bass:[0,7,9,5], kick:[0], kw:"skincare beauty tutorial calm kids baby health education class yoga morning soft"}
   ];
   TR.forEach((x, i) => { let s = i * 97 + 13; x.bars = Array.from({length: 56}, (_, k) => { s = (s * 9301 + 49297) % 233280; return .25 + .75 * Math.abs(Math.sin(k * .35 + i)) * (.5 + s / 233280 * .5); }); });
   const IC_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>', IC_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
@@ -392,7 +392,7 @@ footer{padding:80px 0 34px;overflow:hidden}
     const x = cv.getContext("2d"), bars = TR[i].bars, n = bars.length, bw = W / n; x.clearRect(0, 0, W, H);
     const g = x.createLinearGradient(0, 0, W, 0); ["#ff8fd0", "#b69cff", "#6fd6ff", "#7dffcf", "#fff19a"].forEach((c, k) => g.addColorStop(k / 4, c));
     for (let k = 0; k < n; k++) { let v = bars[k]; if (live && fd) v = clamp(v * .5 + fd[(k * 2) % fd.length] / 255 * .8, .12, 1); const h = Math.max(3 * d, v * H * .92); x.fillStyle = k / n < prog ? g : "rgba(255,255,255,.2)"; const bx = k * bw + bw * .2, bwid = bw * .6; x.beginPath(); x.roundRect ? x.roundRect(bx, (H - h) / 2, bwid, h, bwid / 2) : x.rect(bx, (H - h) / 2, bwid, h); x.fill(); } };
-  const drawAll = () => document.querySelectorAll(".trk").forEach(el => drawWave(el.querySelector(".wv"), +el.dataset.i, 0, false));
+  const drawAll = () => document.querySelectorAll(".trk[data-i]").forEach(el => drawWave(el.querySelector(".wv"), +el.dataset.i, 0, false));
   requestAnimationFrame(drawAll); addEventListener("resize", drawAll);
   document.fonts && document.fonts.ready.then(drawAll);
 
@@ -401,12 +401,13 @@ footer{padding:80px 0 34px;overflow:hidden}
   const sched = () => { const x = TR[cur], sd = 60 / x.bpm / 2; while (nextT < AC.currentTime + .15) { const s = step % 16, t = nextT;
       tone(x.root + x.mel[s], t, sd * 1.6, "triangle", .16, 3200); if (s % 4 === 0) tone(x.root - 24 + x.bass[s / 4], t, sd * 3.6, "sawtooth", .09, 600);
       if (x.kick.includes(s)) kick(t); hat(t, s % 2 ? .05 : .02); nextT += sd; step++; } };
-  const sync = () => document.querySelectorAll(".trk").forEach(el => { const on = +el.dataset.i === cur; el.classList.toggle("on", on); const b = el.querySelector(".play"); b.innerHTML = on ? IC_PAUSE : IC_PLAY; b.setAttribute("aria-label", (on ? "Pause " : "Play preview of ") + TR[+el.dataset.i].t); if (!on) drawWave(el.querySelector(".wv"), +el.dataset.i, 0, false); });
+  const sync = () => document.querySelectorAll(".trk[data-i]").forEach(el => { const on = +el.dataset.i === cur; el.classList.toggle("on", on); const b = el.querySelector(".play"); b.innerHTML = on ? IC_PAUSE : IC_PLAY; b.setAttribute("aria-label", (on ? "Pause " : "Play preview of ") + TR[+el.dataset.i].t); if (!on) drawWave(el.querySelector(".wv"), +el.dataset.i, 0, false); });
   const stop = () => { clearInterval(timer); timer = null; cur = -1; sync(); };
   const play = i => { if (cur === i) { stop(); return; } clearInterval(timer); audio(); cur = i; step = 0; nextT = AC.currentTime + .05; startT = nextT; timer = setInterval(sched, 25); sync(); };
   const prog = () => cur < 0 || !AC ? 0 : (((AC.currentTime - startT) / (60 / TR[cur].bpm / 2)) % LOOP) / LOOP;
-  document.addEventListener("click", e => { const tk = e.target.closest(".trk"); if (!tk) return; const i = +tk.dataset.i;
+  document.addEventListener("click", e => { const tk = e.target.closest(".trk[data-i]"); if (!tk) return; const i = +tk.dataset.i;
     if (e.target.closest(".play")) play(i);
+    if (e.target.closest(".lic") && API) { location.href = "/checkout/" + encodeURIComponent(TR[i].id); return; }
     if (e.target.closest(".lic")) { const x = TR[i], href = waLink("Hi Kliva team, I'd like to license \"" + x.t + "\" by " + x.a + ". It's for: ");
       if (href) location.href = href; else { const f = document.getElementById("fBuyer"); f.butuh.value = "Licence for \"" + x.t + "\" for "; lenis ? lenis.scrollTo(f, {offset: -100}) : f.scrollIntoView({behavior: "smooth"}); setTimeout(() => f.nama.focus({preventScroll: true}), 900); } } });
 
@@ -417,7 +418,21 @@ footer{padding:80px 0 34px;overflow:hidden}
   const typeLoop = () => { if (!typing) return; const s = ideas[pi]; pc += pdel ? -1 : 1; q.placeholder = s.slice(0, pc) + (pc % 2 ? "▍" : ""); if (!pdel && pc >= s.length) { pdel = true; return setTimeout(typeLoop, 1600); } if (pdel && pc <= 0) { pdel = false; pi = (pi + 1) % ideas.length; } setTimeout(typeLoop, pdel ? 25 : 55); };
   RM ? (q.placeholder = ideas[0]) : typeLoop();
   q.addEventListener("focus", () => { typing = false; q.placeholder = "Describe your content"; });
-  const search = text => { const words = text.toLowerCase().split(/[^a-z0-9.]+/).filter(w => w.length > 2);
+  // When this page is served by the Kliva app (app/), search goes through Grok on the server and
+  // "Get licence" opens checkout. Opened as a plain file, the page keeps the local demo search below.
+  let API = false;
+  if (location.protocol.startsWith("http")) fetch("/api/health").then(r => r.ok ? r.json() : null).then(h => { if (!h || !h.ok) return; API = true;
+    document.querySelectorAll('a[href="#daftar"]').forEach(a => { if (/List your songs/.test(a.textContent)) { a.href = "/artist"; a.addEventListener("click", e => { e.stopImmediatePropagation(); }, true); } }); }).catch(() => {});
+  const cardX = (x, match, reason) => '<article class="trk glass rv"><div class="disc" style="--h:200deg" aria-hidden="true"></div><div class="ti"><h3>' + esc(x.title) + (match ? '<span class="match">' + match + '% match</span>' : '') + '</h3><p>' + esc(x.artist) + (x.bpm ? ' · ' + x.bpm + ' BPM' : '') + '</p><div class="tags">' + [x.genre, x.mood].filter(Boolean).map(t => '<span>' + esc(t) + '</span>').join("") + '</div></div>' + (x.preview ? '<audio controls preload="none" src="' + esc(x.preview) + '" style="width:100%"></audio>' : '<span></span>') + '<div class="ta"><a class="btn h" href="/checkout/' + encodeURIComponent(x.id) + '">Get licence</a></div></article>';
+  const why = r => r ? '<p style="margin:-6px 0 14px 18px;font-size:14px;color:var(--fgs)">' + esc(r) + '</p>' : '';
+  const searchApi = text => { res.innerHTML = '<div class="think"><i></i><i></i><i></i><span style="margin-left:8px">Asking our music supervisor…</span></div>';
+    fetch("/api/search", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({brief: text})}).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
+      const intent = d.intent ? ' · ' + [d.intent.mood, d.intent.genre, d.intent.tempo].filter(Boolean).map(esc).join(" · ") : '';
+      res.innerHTML = '<div class="lead"><span>Songs that fit “' + esc(text) + '”</span><span class="mono">' + (d.engine === "grok" ? "Grok search" : "Keyword search") + intent + '</span></div>' + d.results.map(x => { const i = TR.findIndex(t => t.id === x.id); return (i >= 0 ? card(TR[i], i, x.match) : cardX(x, x.match)) + why(x.reason); }).join("");
+      watch(res); requestAnimationFrame(() => { res.querySelectorAll(".trk[data-i]").forEach(el => drawWave(el.querySelector(".wv"), +el.dataset.i, 0, false)); sync(); });
+    }).catch(() => searchLocal(text)); };
+  const search = text => API ? searchApi(text) : searchLocal(text);
+  const searchLocal = text => { const words = text.toLowerCase().split(/[^a-z0-9.]+/).filter(w => w.length > 2);
     const scored = TR.map((x, i) => { const kw = x.kw.split(" "); let s = 0; words.forEach(w => kw.forEach(k => { if (k === w) s += 3; else if (k.startsWith(w) || w.startsWith(k)) s += 1.5; })); if (x.m.toLowerCase().includes(text.toLowerCase())) s += 2; return {i, s}; }).sort((a, b) => b.s - a.s);
     const hit = scored[0].s > 0; const top = scored.slice(0, 3);
     res.innerHTML = '<div class="think"><i></i><i></i><i></i><span style="margin-left:8px">Finding matching songs…</span></div>';

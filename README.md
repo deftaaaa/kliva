@@ -13,6 +13,7 @@ Status: prototype, pre-launch.
 | Folder | What it is |
 | --- | --- |
 | `website/` | The landing page. One HTML file, no build step: a three.js hero, a song search demo, previews synthesised with WebAudio, and a waitlist that sends to WhatsApp. Open `index.html` in a browser. |
+| `app/` | The MVP licensing flow: artist upload, Grok search for the site, Midtrans checkout and signed licence PDFs. See [app/README.md](app/README.md). |
 | `grok-search/` | Brief-to-song search powered by the Grok API. |
 | `brand/logo/` | Logo files (SVG): wordmark for dark and light backgrounds, a one-colour version and the app icon. |
 | `brand/social/` | Profile photo, X header and first post image (PNG). |
