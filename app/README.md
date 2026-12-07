@@ -44,3 +44,13 @@ Notifications are checked with `SHA512(order_id + status_code + gross_amount + S
 - No artist payouts; the 70% share is only recorded on each order.
 - Licence text, prices and plan names are placeholders and need a lawyer's review.
 - Files and the database are on local disk; production needs a persistent volume or object storage.
+
+## Accounts and dashboards
+
+- `/signup`, `/login`, `/forgot`: email + password accounts (scrypt hashes, HttpOnly session cookie). One account can buy and sell.
+- `/dashboard`: buyers see every licence with PDF and verify links; artists see songs with review status, sales, their 70% share, balance owed and payouts. `/dashboard/profile` holds payout bank or e-wallet details.
+- `/catalog` and `/songs/:id`: public catalog with AI brief search (Grok, keyword fallback) and genre/mood/text filters.
+- Uploading at `/artist` needs an account. Checkout works without one; guest purchases join the account once its email is confirmed.
+- `/admin/payouts?token=…`: what each artist is owed, their payout details, and a form to record a transfer (the artist gets an email).
+- Emails go through Resend when `RESEND_API_KEY` is set, otherwise to the log.
+- Music pages: `/artists/:id` public artist profile (photo, bio, city, links, verified badge, songs), song pages with cover art and credits (performer, writer, producer), catalog with cover tiles and a shared bottom player. Songs without cover art get generated holographic art. `/admin/artists?token=…` verifies artists.

@@ -32,7 +32,7 @@ export async function grokSearch(brief, catalog, { fetchImpl = fetch } = {}) {
 export function keywordSearch(brief, catalog) {
   const words = brief.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
   const scored = catalog.map((s) => {
-    const hay = [s.title, s.genre, s.mood, ...s.tags].join(" ").toLowerCase().split(/[^a-z0-9]+/);
+    const hay = [s.title, s.genre, s.mood, ...(s.tags || [])].filter(Boolean).join(" ").toLowerCase().split(/[^a-z0-9]+/);
     let score = 0;
     for (const w of words) for (const k of hay) { if (k === w) score += 3; else if (k.startsWith(w) || w.startsWith(k)) score += 1; }
     return { s, score };
@@ -42,7 +42,7 @@ export function keywordSearch(brief, catalog) {
     engine: "keyword", intent: null,
     results: scored.slice(0, 3).map(({ s, score }, i) => ({
       ...s, match: score ? Math.max(60, Math.round(95 - i * 6 - (top - score) * 2)) : 0,
-      reason: score ? `Matches ${s.mood.toLowerCase()} ${s.genre.toLowerCase()} and your keywords.` : "A general pick from our catalogue.",
+      reason: score ? `Matches ${[s.mood, s.genre].filter(Boolean).join(" ").toLowerCase() || "your brief"}${s.mood || s.genre ? " and your keywords" : ""}.` : "A general pick from our catalogue.",
     })),
   };
 }
