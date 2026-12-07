@@ -138,3 +138,39 @@ test("search still works when an uploaded song has no genre or mood", async () =
   const r = await fetch(`${base}/api/search`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brief: "tanpa mood" }) });
   assert.equal(r.status, 200);
 });
+
+test("music pages: cover art, credits, artist profile with photo, bio, links and verified badge", async () => {
+  const c = cookieOf(await post("/signup", { name: "Raka", email: "raka@example.com", password: "password123" }));
+  const png = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(200)]);
+  const fd = new FormData();
+  for (const [k, v] of Object.entries({ artist: "Raka", title: "Kopi Sore", genre: "Indie", mood: "Warm", composer: "Raka & Dita", producer: "Bima", release_year: "2026", description: "Lagu santai sore.", owns_composition: "1", owns_master: "1", agree: "1" })) fd.append(k, v);
+  fd.append("audio", new Blob([Buffer.alloc(1024)], { type: "audio/mpeg" }), "k.mp3");
+  fd.append("cover", new Blob([png], { type: "image/png" }), "cover.png");
+  const id = (await (await post("/artist", fd, c)).text()).match(/song_[\w-]+/)[0];
+  await post(`/admin/songs/${id}?token=test-admin-token-123456`, { status: "live" });
+  const song = await (await get(`/songs/${id}`)).text();
+  assert.match(song, /Written by<\/span>Raka &amp; Dita/); assert.match(song, /Produced by<\/span>Bima/); assert.match(song, /<img class="cover big" src="\/media\/[a-f0-9]+\.png"/);
+  const cov = await get(song.match(/\/media\/[a-f0-9]+\.png/)[0]);
+  assert.equal(cov.headers.get("x-content-type-options"), "nosniff");
+
+  const artistId = db.prepare("SELECT id FROM artists WHERE email = 'raka@example.com'").get().id;
+  const pf = new FormData();
+  for (const [k, v] of Object.entries({ name: "Raka", artist_name: "Raka", location: "Bandung", bio: "Indie dari Bandung.", link_instagram: "https://instagram.com/raka", link_website: "javascript:alert(1)" })) pf.append(k, v);
+  pf.append("photo", new Blob([png], { type: "image/png" }), "me.png");
+  assert.equal((await post("/dashboard/profile", pf, c)).status, 200);
+  let page = await (await get(`/artists/${artistId}`)).text();
+  assert.match(page, /Indie dari Bandung/); assert.match(page, /Bandung · 1 song on Kliva/); assert.match(page, /instagram\.com\/raka/);
+  assert.ok(!page.includes("javascript:"), "non-https links are dropped"); assert.ok(!page.includes("Verified artist"));
+  assert.match(page, /<img class="avatar" src="\/media\//);
+
+  await post(`/admin/artists/${artistId}?token=test-admin-token-123456`, { verified: "1" });
+  page = await (await get(`/artists/${artistId}`)).text();
+  assert.match(page, /Verified artist/);
+  assert.match(await (await get("/catalog")).text(), /class="vbadge"/);
+  assert.equal((await get("/artists/nope")).status, 404);
+
+  const bad = new FormData();
+  for (const [k, v] of Object.entries({ name: "Raka", artist_name: "Raka" })) bad.append(k, v);
+  bad.append("photo", new Blob(["<html>not an image</html>"], { type: "image/png" }), "x.png");
+  assert.equal((await post("/dashboard/profile", bad, c)).status, 400, "fake image refused");
+});

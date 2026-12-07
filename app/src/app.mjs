@@ -1,5 +1,4 @@
 import express from "express";
-import multer from "multer";
 import path from "node:path";
 import { mkdirSync, existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
@@ -7,6 +6,8 @@ import { config, TIERS } from "./config.mjs";
 import { newId, getSong, liveSongs } from "./db.mjs";
 import { search } from "./search.mjs";
 import { mountPortal, shell, artistForUser } from "./portal.mjs";
+import { mountMusic } from "./music.mjs";
+import { makeUpload, checkImage } from "./uploads.mjs";
 import { isAdmin } from "./auth.mjs";
 import { sendEmail, mails } from "./mailer.mjs";
 import { createPayment, providerName, midtransSignatureOk, midtransStatus } from "./payments.mjs";
@@ -20,20 +21,14 @@ export function createApp(db, deps = {}) {
   const app = express();
   const uploadDir = path.join(config.dataDir, "uploads");
   mkdirSync(uploadDir, { recursive: true });
-  const upload = multer({
-    storage: multer.diskStorage({
-      destination: uploadDir,
-      filename: (_req, file, cb) => cb(null, randomBytes(12).toString("hex") + (path.extname(file.originalname).toLowerCase() === ".wav" ? ".wav" : ".mp3")),
-    }),
-    limits: { fileSize: 40 * 1024 * 1024, files: 1 },
-    fileFilter: (_req, file, cb) => cb(null, /^audio\/(mpeg|mp3|wav|x-wav|wave)$/.test(file.mimetype) && /\.(mp3|wav)$/i.test(file.originalname)),
-  });
+  const upload = makeUpload(uploadDir);
 
   app.disable("x-powered-by");
   app.use(express.json({ limit: "100kb" }));
   app.use(express.urlencoded({ extended: false, limit: "100kb" }));
-  app.use("/media", express.static(uploadDir, { fallthrough: false, maxAge: "1d" }));
-  mountPortal(app, db, deps); // accounts, dashboard, catalog (sets req.user)
+  app.use("/media", express.static(uploadDir, { fallthrough: false, maxAge: "1d", setHeaders: (r) => r.set("X-Content-Type-Options", "nosniff") }));
+  mountPortal(app, db, deps, upload);
+  mountMusic(app, db, deps); // accounts, dashboard, catalog (sets req.user)
 
   // ---------- website + API ----------
   app.get("/", (_req, res) => existsSync(config.websiteFile) ? res.sendFile(config.websiteFile) : res.redirect("/artist"));
@@ -60,6 +55,13 @@ export function createApp(db, deps = {}) {
       <label>BPM<input name="bpm" type="number" min="30" max="250" value="${esc(v.bpm)}"></label>
       <label>Tags, comma separated (what is it good for?)<input name="tags" maxlength="300" placeholder="coffee, morning, travel vlog" value="${esc(v.tags)}"></label>
       <label>Audio file (MP3 or WAV, max 40 MB)<input name="audio" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" required></label>
+      <label>Cover art (square JPG, PNG or WebP, max 5 MB, optional)<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <h2 style="margin-bottom:0">Credits</h2><p class="mut" style="font-size:14px;margin-top:4px">Shown on the song page and the licence. Leave blank if it's you.</p>
+      <label>Performed by<input name="performer" maxlength="120" placeholder="e.g. Nadia feat. Raka" value="${esc(v.performer)}"></label>
+      <label>Written by (composer / lyricist)<input name="composer" maxlength="160" value="${esc(v.composer)}"></label>
+      <label>Produced by<input name="producer" maxlength="120" value="${esc(v.producer)}"></label>
+      <label>Release year<input name="release_year" type="number" min="1950" max="2100" value="${esc(v.release_year)}"></label>
+      <label>About this song (optional)<textarea name="description" maxlength="500" rows="3" placeholder="The story, the vibe, what it works well for">${esc(v.description)}</textarea></label>
       <label class="chk"><input type="checkbox" name="owns_composition" value="1" required> I own or control the composition (songwriting) rights.</label>
       <label class="chk"><input type="checkbox" name="owns_master" value="1" required> I own or control the master recording rights.</label>
       <label class="chk"><input type="checkbox" name="agree" value="1" required> I let Kliva license this song non-exclusively on my behalf.</label>
@@ -68,13 +70,15 @@ export function createApp(db, deps = {}) {
   // Uploading needs an account, so artists can follow review status, sales and payouts.
   const needLogin = (req, res, next) => req.user ? next() : res.redirect(303, `/signup?next=${encodeURIComponent("/artist")}`);
   app.get("/artist", needLogin, (req, res) => res.send(artistForm(req)));
-  app.post("/artist", needLogin, (req, res, next) => upload.single("audio")(req, res, (e) => e ? res.status(400).send(artistForm(req, e.message, req.body || {})) : next()), (req, res) => {
+  app.post("/artist", needLogin, (req, res, next) => upload.fields([{ name: "audio", maxCount: 1 }, { name: "cover", maxCount: 1 }])(req, res, (e) => e ? res.status(400).send(artistForm(req, e.message, req.body || {})) : next()), (req, res) => {
     const b = req.body;
-    const v = { artist: clean(b.artist, 100), email: req.user.email, title: clean(b.title, 120), genre: clean(b.genre, 40), mood: clean(b.mood, 40), bpm: clean(b.bpm, 3), tags: clean(b.tags, 300) };
+    req.file = req.files?.audio?.[0]; const coverFile = req.files?.cover?.[0];
+    const v = { performer: clean(b.performer, 120), composer: clean(b.composer, 160), producer: clean(b.producer, 120), release_year: clean(b.release_year, 4), description: clean(b.description, 500),
+      artist: clean(b.artist, 100), email: req.user.email, title: clean(b.title, 120), genre: clean(b.genre, 40), mood: clean(b.mood, 40), bpm: clean(b.bpm, 3), tags: clean(b.tags, 300) };
     const err = !v.artist || !v.title ? "Artist name and song title are required."
       : !EMAIL.test(v.email) ? "Please enter a valid email."
       : !req.file ? "Please attach an MP3 or WAV file."
-      : !(b.owns_composition && b.owns_master && b.agree) ? "Please confirm you control both rights." : "";
+      : !(b.owns_composition && b.owns_master && b.agree) ? "Please confirm you control both rights." : checkImage(coverFile);
     if (err) return res.status(400).send(artistForm(req, err, v));
     let artist = artistForUser(db, req.user);
     if (!artist) {
@@ -86,8 +90,10 @@ export function createApp(db, deps = {}) {
     const id = newId("song");
     const tags = v.tags.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 12);
     const bpm = Number(v.bpm) >= 30 && Number(v.bpm) <= 250 ? Math.round(Number(v.bpm)) : null;
-    db.prepare(`INSERT INTO songs (id, artist_id, title, genre, mood, bpm, tags, audio_file, owns_composition, owns_master, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'pending')`).run(id, artist.id, v.title, v.genre || null, v.mood || null, bpm, JSON.stringify(tags), req.file.filename);
+    const year = Number(v.release_year) >= 1950 && Number(v.release_year) <= 2100 ? Number(v.release_year) : null;
+    db.prepare(`INSERT INTO songs (id, artist_id, title, genre, mood, bpm, tags, audio_file, owns_composition, owns_master, status, cover_file, performer, composer, producer, release_year, description)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'pending', ?, ?, ?, ?, ?, ?)`).run(id, artist.id, v.title, v.genre || null, v.mood || null, bpm, JSON.stringify(tags), req.file.filename,
+      coverFile?.filename || null, v.performer || v.artist, v.composer || v.artist, v.producer || null, year, v.description || null);
     res.status(201).send(shell(req, "Thanks", `<h1>Thanks, “${esc(v.title)}” is in review.</h1>
       <p class="mut">We'll email ${esc(v.email)} when it goes live in search. Reference: <code>${id}</code></p>
       <a class="btn" href="/dashboard">Go to your dashboard</a> <a class="btn ghost" href="/artist">Add another song</a>`));
@@ -231,9 +237,10 @@ export function createApp(db, deps = {}) {
     const songs = db.prepare("SELECT s.*, a.name AS artist, a.email FROM songs s JOIN artists a ON a.id = s.artist_id WHERE s.status = 'pending' ORDER BY s.created_at").all();
     const orders = db.prepare("SELECT o.*, s.title FROM orders o JOIN songs s ON s.id = o.song_id ORDER BY o.created_at DESC LIMIT 50").all();
     const tok = esc(req.query.token);
-    res.send(page("Admin", `<p><a href="/admin/payouts?token=${tok}">Artist payouts →</a></p><h1>Songs waiting for review (${songs.length})</h1>
+    res.send(page("Admin", `<p><a href="/admin/payouts?token=${tok}">Artist payouts →</a> · <a href="/admin/artists?token=${tok}">Verify artists →</a></p><h1>Songs waiting for review (${songs.length})</h1>
       ${songs.map((s) => `<div class="card"><b>${esc(s.title)}</b> · ${esc(s.artist)} &lt;${esc(s.email)}&gt;<br>
-        <span class="mut">${esc(s.genre || "")} ${esc(s.mood || "")} ${s.bpm || ""} BPM</span> ${JSON.parse(s.tags).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}
+        ${s.cover_file ? `<img src="/media/${esc(s.cover_file)}" alt="" width="72" height="72" style="float:right;border-radius:10px;object-fit:cover">` : ""}
+        <span class="mut">${esc(s.genre || "")} ${esc(s.mood || "")} ${s.bpm || ""} BPM · performed by ${esc(s.performer || "")} · written by ${esc(s.composer || "")}${s.producer ? ` · produced by ${esc(s.producer)}` : ""}</span> ${JSON.parse(s.tags).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}
         ${s.audio_file ? `<audio controls src="/media/${esc(s.audio_file)}" style="width:100%;margin-top:8px"></audio>` : ""}
         <form method="post" action="/admin/songs/${esc(s.id)}?token=${tok}" style="display:flex;gap:8px">
           <button class="btn" name="status" value="live">Approve</button><input name="note" maxlength="300" placeholder="Reason if rejecting (sent to the artist)" style="margin-top:20px"><button class="btn ghost" name="status" value="rejected">Reject</button></form></div>`).join("") || `<p class="mut">Nothing to review.</p>`}

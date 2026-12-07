@@ -10,6 +10,8 @@ import {
   passwordProblem, makeToken, useToken, claimByEmail, tooManyTries, resetTries, hashPassword, checkPassword, isAdmin,
 } from "./auth.mjs";
 import { sendEmail, mails, emailEnabled } from "./mailer.mjs";
+import { checkImage } from "./uploads.mjs";
+import { avatar, parseLinks } from "./music.mjs";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
@@ -29,15 +31,7 @@ export function artistMoney(db, artistId) {
 
 const payoutInfo = (a) => { try { return JSON.parse(a?.payout_info || "{}"); } catch { return {}; } };
 
-const songCard = (s) => `<div class="card">
-  <h3>${esc(s.title)}</h3><span class="mut">${esc(s.artist)}${s.genre ? ` · ${esc(s.genre)}` : ""}${s.mood ? ` · ${esc(s.mood)}` : ""}${s.bpm ? ` · ${s.bpm} BPM` : ""}</span>
-  ${s.reason ? `<span style="font-size:14px">${s.match ? `<b class="ok">${s.match}% match.</b> ` : ""}${esc(s.reason)}</span>` : ""}
-  <div>${s.tags.slice(0, 5).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
-  ${s.preview ? `<audio controls preload="none" src="${esc(s.preview)}" style="width:100%"></audio>` : `<span class="mut" style="font-size:13px">Preview coming soon</span>`}
-  <div class="row"><a class="btn sm" href="/checkout/${esc(s.id)}">License from ${idr(Math.min(...Object.values(TIERS).map((t) => t.priceIdr)))}</a><a class="btn ghost sm" href="/songs/${esc(s.id)}">Details</a></div>
-</div>`;
-
-export function mountPortal(app, db, deps = {}) {
+export function mountPortal(app, db, deps = {}, upload) {
   const secure = config.baseUrl.startsWith("https://");
   app.use(loadUser(db));
   app.use((req, _res, next) => requestContext.run({ user: req.user }, next));
@@ -157,7 +151,7 @@ export function mountPortal(app, db, deps = {}) {
         WHERE s.artist_id = ? AND o.status = 'paid' ORDER BY o.paid_at DESC LIMIT 20`).all(artist.id);
       const payouts = db.prepare("SELECT * FROM payouts WHERE artist_id = ? ORDER BY paid_at DESC LIMIT 20").all(artist.id);
       const pi = payoutInfo(artist);
-      music = `<h2>Your music · ${esc(artist.name)}</h2>
+      music = `<h2>Your music · ${esc(artist.name)}${artist.verified ? " ✓" : ""}</h2><p class="mut" style="margin-top:-6px;font-size:14px"><a href="/artists/${esc(artist.id)}">View your public artist page</a> · <a href="/dashboard/profile">Edit photo and bio</a></p>
       <div class="stats">
         <div class="stat"><b>${songs.filter((s) => s.status === "live").length}</b><span>songs live</span></div>
         <div class="stat"><b>${m.sales}</b><span>licences sold</span></div>
@@ -186,10 +180,15 @@ export function mountPortal(app, db, deps = {}) {
   const profileForm = (req, msg = "", err = "") => {
     const artist = artistForUser(db, req.user), pi = payoutInfo(artist);
     return shell(req, "Profile", `<span class="eyebrow">Dashboard</span><h1>Profile</h1>${msg ? `<p class="notice">${esc(msg)}</p>` : ""}${err ? `<p class="err">${esc(err)}</p>` : ""}
-    <form class="card" method="post" action="/dashboard/profile">
+    <form class="card" method="post" action="/dashboard/profile" enctype="multipart/form-data">
       <label>Your name<input name="name" required maxlength="100" value="${esc(req.user.name)}"></label>
       <label>Email<input value="${esc(req.user.email)}" disabled></label>
-      ${artist ? `<label>Artist or label name (shown on songs and licences)<input name="artist_name" required maxlength="100" value="${esc(artist.name)}"></label>
+      ${artist ? `<h2 style="margin-bottom:0">Artist profile</h2><p class="mut" style="font-size:14px;margin-top:4px">Public at <a href="/artists/${esc(artist.id)}">your artist page</a> once a song is live.</p>
+      <div class="row" style="margin-top:12px">${avatar({ id: artist.id, name: artist.name, photo: artist.photo_file && `/media/${artist.photo_file}` }, 72)}<label style="flex:1;margin:0">Photo (square JPG, PNG or WebP, max 5 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label></div>
+      <label>Artist or label name (shown on songs and licences)<input name="artist_name" required maxlength="100" value="${esc(artist.name)}"></label>
+      <label>City<input name="location" maxlength="60" placeholder="Bandung, Indonesia" value="${esc(artist.location)}"></label>
+      <label>Bio<textarea name="bio" maxlength="800" rows="4" placeholder="Who you are, what you make, who you've worked with">${esc(artist.bio)}</textarea></label>
+      ${[["spotify", "Spotify"], ["instagram", "Instagram"], ["youtube", "YouTube"], ["tiktok", "TikTok"], ["website", "Website"]].map(([k, t]) => `<label>${t} link<input name="link_${k}" type="url" maxlength="200" placeholder="https://" value="${esc(parseLinks(artist)[k])}"></label>`).join("")}
       <h2 style="margin-bottom:0">Payout details</h2><p class="mut" style="margin-top:4px;font-size:14px">Where we send your earnings. Only Kliva admins can see this.</p>
       <label>Bank or e-wallet<input name="bank" maxlength="60" placeholder="BCA, Mandiri, GoPay, OVO…" value="${esc(pi.bank)}"></label>
       <label>Account or phone number<input name="account_number" maxlength="40" inputmode="numeric" value="${esc(pi.account_number)}"></label>
@@ -204,15 +203,19 @@ export function mountPortal(app, db, deps = {}) {
     </form>`, { on: "dashboard" });
   };
   app.get("/dashboard/profile", requireUser, (req, res) => res.send(profileForm(req)));
-  app.post("/dashboard/profile", requireUser, (req, res) => {
+  app.post("/dashboard/profile", requireUser, (req, res, next) => upload.single("photo")(req, res, (e) => e ? res.status(400).send(profileForm(req, "", e.message)) : next()), (req, res) => {
     const name = clean(req.body.name, 100);
+    const imgErr = checkImage(req.file);
+    if (imgErr) return res.status(400).send(profileForm(req, "", imgErr));
     if (!name) return res.status(400).send(profileForm(req, "", "Please enter your name."));
     db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name, req.user.id);
     const artist = artistForUser(db, req.user);
     if (artist) {
       const artistName = clean(req.body.artist_name, 100) || artist.name;
       const pi = { bank: clean(req.body.bank, 60), account_number: clean(req.body.account_number, 40).replace(/[^\d+]/g, ""), account_name: clean(req.body.account_name, 100), npwp: clean(req.body.npwp, 30) };
-      db.prepare("UPDATE artists SET name = ?, payout_info = ? WHERE id = ?").run(artistName, JSON.stringify(pi), artist.id);
+      const links = Object.fromEntries(["spotify", "instagram", "youtube", "tiktok", "website"].map((k) => [k, clean(req.body[`link_${k}`], 200)]).filter(([, u]) => /^https:\/\/[^\s"<>]+$/.test(u)));
+      db.prepare("UPDATE artists SET name = ?, payout_info = ?, location = ?, bio = ?, links = ?, photo_file = COALESCE(?, photo_file) WHERE id = ?")
+        .run(artistName, JSON.stringify(pi), clean(req.body.location, 60) || null, clean(req.body.bio, 800) || null, JSON.stringify(links), req.file?.filename || null, artist.id);
     }
     req.user = getUser(db, req.user.id);
     res.send(profileForm(req, "Saved."));
@@ -226,46 +229,6 @@ export function mountPortal(app, db, deps = {}) {
     endAllSessions(db, req.user.id);
     startSession(db, res, req.user.id, secure);
     res.send(profileForm(req, "Password changed. Other devices were logged out."));
-  });
-
-  // ---------- catalog + song pages ----------
-  app.get("/catalog", async (req, res) => {
-    const all = liveSongs(db);
-    const q = clean(req.query.q, 100).toLowerCase(), genre = clean(req.query.genre, 40), mood = clean(req.query.mood, 40), brief = clean(req.query.brief, 500);
-    const opts = (k) => [...new Set(all.map((s) => s[k]).filter(Boolean))].sort();
-    let songs = all.slice().reverse(), lead = "";
-    if (brief) {
-      const r = await search(brief, all, deps);
-      const byId = new Map(all.map((s) => [s.id, s]));
-      songs = r.results.map((x) => byId.get(x.id) && { ...byId.get(x.id), match: x.match, reason: x.reason }).filter(Boolean);
-      lead = `<p class="mut">Best fits for “${esc(brief)}” · ${r.engine === "grok" ? "AI search" : "keyword search"}</p>`;
-    } else {
-      if (genre) songs = songs.filter((s) => s.genre === genre);
-      if (mood) songs = songs.filter((s) => s.mood === mood);
-      if (q) songs = songs.filter((s) => [s.title, s.artist, s.genre, s.mood, ...s.tags].join(" ").toLowerCase().includes(q));
-    }
-    const sel = (name, list, cur) => `<select name="${name}"><option value="">Any ${name}</option>${list.map((x) => `<option ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
-    res.send(shell(req, "Catalog", `<span class="eyebrow">Catalog</span><h1>Find a <span class="holo">song</span></h1>
-      <form class="card hb" method="get" action="/catalog"><label>Describe your content and let AI pick<input name="brief" maxlength="500" placeholder="30 second TikTok ad for a coffee brand, upbeat" value="${esc(brief)}"></label><button class="btn">Find songs</button></form>
-      <form class="filters" method="get" action="/catalog"><label>Search<input name="q" placeholder="title, artist, tag" value="${esc(q)}"></label>
-        <label>Genre${sel("genre", opts("genre"), genre)}</label><label>Mood${sel("mood", opts("mood"), mood)}</label><button class="btn ghost">Filter</button></form>
-      ${lead || `<p class="mut">${songs.length} song${songs.length === 1 ? "" : "s"}${q || genre || mood ? ` · <a href="/catalog">clear filters</a>` : ""}</p>`}
-      ${songs.length ? `<div class="grid">${songs.map(songCard).join("")}</div>` : `<p class="mut">Nothing matches yet. Try fewer filters.</p>`}`, { on: "catalog", wide: true }));
-  });
-
-  app.get("/songs/:id", (req, res) => {
-    const s = getSong(db, req.params.id);
-    if (!s || s.status !== "live") return res.status(404).send(notFound("Song"));
-    const more = db.prepare(`SELECT s2.*, a.name AS artist FROM songs s1 JOIN songs s2 ON s2.artist_id = s1.artist_id JOIN artists a ON a.id = s2.artist_id
-      WHERE s1.id = ? AND s2.id != s1.id AND s2.status = 'live' ORDER BY s2.created_at DESC LIMIT 3`).all(s.id).map(songView);
-    res.send(shell(req, `${s.title} by ${s.artist}`, `<span class="eyebrow">Song</span><h1>${esc(s.title)}</h1>
-      <p class="mut">${esc(s.artist)} · ${esc([s.genre, s.mood, s.bpm && `${s.bpm} BPM`].filter(Boolean).join(" · "))}</p>
-      <div>${s.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
-      ${s.preview ? `<audio controls src="${esc(s.preview)}" style="width:100%;margin-top:16px"></audio>` : ""}
-      <div class="card"><b>One licence covers the song and the recording.</b> No extra fees to labels or collecting societies for the uses below.
-        ${Object.values(TIERS).map((t) => `<p><b>${esc(t.name)} · ${idr(t.priceIdr)}</b><br><span class="mut">${esc(t.usage)} ${esc(t.term)}.</span></p>`).join("")}
-        <a class="btn" href="/checkout/${esc(s.id)}">License this song</a></div>
-      ${more.length ? `<h2>More from ${esc(s.artist)}</h2><div class="grid">${more.map(songCard).join("")}</div>` : ""}`, { on: "catalog" }));
   });
 
   // ---------- admin: payouts ----------

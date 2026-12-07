@@ -53,3 +53,4 @@ Notifications are checked with `SHA512(order_id + status_code + gross_amount + S
 - Uploading at `/artist` needs an account. Checkout works without one; guest purchases join the account once its email is confirmed.
 - `/admin/payouts?token=…`: what each artist is owed, their payout details, and a form to record a transfer (the artist gets an email).
 - Emails go through Resend when `RESEND_API_KEY` is set, otherwise to the log.
+- Music pages: `/artists/:id` public artist profile (photo, bio, city, links, verified badge, songs), song pages with cover art and credits (performer, writer, producer), catalog with cover tiles and a shared bottom player. Songs without cover art get generated holographic art. `/admin/artists?token=…` verifies artists.
