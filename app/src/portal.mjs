@@ -12,6 +12,7 @@ import {
 import { sendEmail, mails, emailEnabled } from "./mailer.mjs";
 import { checkImage } from "./uploads.mjs";
 import { avatar, parseLinks } from "./music.mjs";
+import { unreadCount, heldForArtist, dashboardCustom } from "./custom.mjs";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
@@ -23,10 +24,11 @@ export const shell = (_req, title, body, opts = {}) => page(title, body, opts);
 export const artistForUser = (db, user) => user ? db.prepare("SELECT * FROM artists WHERE user_id = ? ORDER BY created_at LIMIT 1").get(user.id) : null;
 
 export function artistMoney(db, artistId) {
+  // Custom orders count only once released (buyer accepted); until then they are "held".
   const { earned, sales } = db.prepare(`SELECT COALESCE(SUM(o.artist_share_idr),0) AS earned, COUNT(*) AS sales FROM orders o
-    JOIN songs s ON s.id = o.song_id WHERE s.artist_id = ? AND o.status = 'paid'`).get(artistId);
+    JOIN songs s ON s.id = o.song_id WHERE s.artist_id = ? AND o.status = 'paid' AND (o.kind = 'fixed' OR o.released_at IS NOT NULL)`).get(artistId);
   const { paid } = db.prepare("SELECT COALESCE(SUM(amount_idr),0) AS paid FROM payouts WHERE artist_id = ?").get(artistId);
-  return { earned, sales, paid, balance: earned - paid };
+  return { earned, sales, paid, balance: earned - paid, held: heldForArtist(db, artistId).held };
 }
 
 const payoutInfo = (a) => { try { return JSON.parse(a?.payout_info || "{}"); } catch { return {}; } };
@@ -34,7 +36,7 @@ const payoutInfo = (a) => { try { return JSON.parse(a?.payout_info || "{}"); } c
 export function mountPortal(app, db, deps = {}, upload) {
   const secure = config.baseUrl.startsWith("https://");
   app.use(loadUser(db));
-  app.use((req, _res, next) => requestContext.run({ user: req.user }, next));
+  app.use((req, _res, next) => requestContext.run({ user: req.user, unread: req.user ? unreadCount(db, req.user) : 0 }, next));
 
   const sendVerify = (u) => sendEmail(mails.verify(u, makeToken(db, u.id, "verify")), deps);
 
@@ -128,7 +130,7 @@ export function mountPortal(app, db, deps = {}, upload) {
     const artist = artistForUser(db, u);
     const orders = db.prepare(`SELECT o.*, s.title, a.name AS artist, l.id AS lic_id FROM orders o JOIN songs s ON s.id = o.song_id
       JOIN artists a ON a.id = s.artist_id LEFT JOIN licences l ON l.order_id = o.id
-      WHERE o.user_id = ? AND o.status IN ('paid','pending') ORDER BY o.created_at DESC`).all(u.id);
+      WHERE o.user_id = ? AND o.status IN ('paid','pending') AND (o.kind = 'fixed' OR l.id IS NOT NULL) ORDER BY o.created_at DESC`).all(u.id);
 
     const banner = req.query.verified ? `<p class="notice">Email confirmed. Anything you bought or uploaded with ${esc(u.email)} is now in your dashboard.</p>`
       : !u.email_verified_at ? `<div class="notice">Please confirm your email: we sent a link to <b>${esc(u.email)}</b>. ${req.query.sent ? "Sent again." : `<form method="post" action="/verify-email/resend"><button>Send it again</button></form>`}</div>` : "";
@@ -145,9 +147,9 @@ export function mountPortal(app, db, deps = {}, upload) {
     } else {
       const m = artistMoney(db, artist.id);
       const songs = db.prepare(`SELECT s.*, (SELECT COUNT(*) FROM orders o WHERE o.song_id = s.id AND o.status = 'paid') AS sales,
-        (SELECT COALESCE(SUM(o.artist_share_idr),0) FROM orders o WHERE o.song_id = s.id AND o.status = 'paid') AS earned
+        (SELECT COALESCE(SUM(o.artist_share_idr),0) FROM orders o WHERE o.song_id = s.id AND o.status = 'paid' AND (o.kind = 'fixed' OR o.released_at IS NOT NULL)) AS earned
         FROM songs s WHERE s.artist_id = ? ORDER BY s.created_at DESC`).all(artist.id);
-      const sales = db.prepare(`SELECT o.tier, o.artist_share_idr, o.paid_at, o.buyer_company, s.title FROM orders o JOIN songs s ON s.id = o.song_id
+      const sales = db.prepare(`SELECT o.tier, o.artist_share_idr, o.paid_at, o.buyer_company, o.kind, o.released_at, s.title FROM orders o JOIN songs s ON s.id = o.song_id
         WHERE s.artist_id = ? AND o.status = 'paid' ORDER BY o.paid_at DESC LIMIT 20`).all(artist.id);
       const payouts = db.prepare("SELECT * FROM payouts WHERE artist_id = ? ORDER BY paid_at DESC LIMIT 20").all(artist.id);
       const pi = payoutInfo(artist);
@@ -155,8 +157,9 @@ export function mountPortal(app, db, deps = {}, upload) {
       <div class="stats">
         <div class="stat"><b>${songs.filter((s) => s.status === "live").length}</b><span>songs live</span></div>
         <div class="stat"><b>${m.sales}</b><span>licences sold</span></div>
-        <div class="stat"><b>${idr(m.earned)}</b><span>earned (${config.artistShare * 100}% share)</span></div>
+        <div class="stat"><b>${idr(m.earned)}</b><span>earned</span></div>
         <div class="stat"><b class="ok">${idr(m.balance)}</b><span>to be paid out</span></div>
+        ${m.held ? `<div class="stat"><b>${idr(m.held)}</b><span>held until buyers accept custom work</span></div>` : ""}
       </div>
       ${pi.account_number ? "" : `<p class="notice">Add your bank or e-wallet details so we can pay you. <a href="/dashboard/profile">Add payout details</a></p>`}
       <div class="card"><div class="row" style="justify-content:space-between"><b>Songs</b><a href="/artist">+ Upload a song</a></div>
@@ -165,14 +168,14 @@ export function mountPortal(app, db, deps = {}, upload) {
         <td><span class="pill ${esc(s.status)}">${s.status === "pending" ? "in review" : esc(s.status)}</span>${s.review_note ? `<br><span class="mut" style="font-size:13px">${esc(s.review_note)}</span>` : ""}</td>
         <td>${s.sales}</td><td>${idr(s.earned)}</td></tr>`).join("")}</table>` : `<p class="mut">No songs yet.</p>`}</div>
       <div class="card"><b>Recent sales</b>${sales.length ? `<table><tr><th>Song</th><th>Plan</th><th>Date</th><th>Your share</th></tr>${sales.map((o) => `<tr>
-        <td>${esc(o.title)}${o.buyer_company ? `<br><span class="mut">${esc(o.buyer_company)}</span>` : ""}</td><td>${esc(TIERS[o.tier]?.name || o.tier)}</td><td>${date(o.paid_at)}</td><td>${idr(o.artist_share_idr)}</td></tr>`).join("")}</table>`
+        <td>${esc(o.title)}${o.buyer_company ? `<br><span class="mut">${esc(o.buyer_company)}</span>` : ""}</td><td>${o.kind === "custom" ? "Custom · " : ""}${esc(TIERS[o.tier]?.name || o.tier)}</td><td>${date(o.paid_at)}</td><td>${idr(o.artist_share_idr)}${o.kind === "custom" && !o.released_at ? ` <span class="pill pending">held</span>` : ""}</td></tr>`).join("")}</table>`
         : `<p class="mut">No sales yet. Sales show up here the moment a buyer pays.</p>`}</div>
       <div class="card"><b>Payouts</b> <span class="mut" style="font-size:14px">· sent to ${pi.account_number ? `${esc(pi.bank)} ${esc(maskAcct(pi.account_number))}` : "no account yet"} · <a href="/dashboard/profile">change</a></span>
       ${payouts.length ? `<table><tr><th>Date</th><th>Amount</th><th>Reference</th></tr>${payouts.map((p) => `<tr><td>${date(p.paid_at)}</td><td>${idr(p.amount_idr)}</td><td>${esc(p.reference || "")}</td></tr>`).join("")}</table>`
         : `<p class="mut">We pay out your balance every month by bank transfer or e-wallet.</p>`}</div>`;
     }
 
-    res.send(shell(req, "Dashboard", `<span class="eyebrow">Dashboard</span><h1>Hi, ${esc(u.name)}</h1>${banner}${licences}${music}
+    res.send(shell(req, "Dashboard", `<span class="eyebrow">Dashboard</span><h1>Hi, ${esc(u.name)}</h1>${banner}${dashboardCustom(db, u, artist)}${licences}${music}
       <p class="mut" style="margin-top:30px;font-size:14px"><a href="/dashboard/profile">Profile, password and payout details</a></p>`, { on: "dashboard", wide: true }));
   });
 

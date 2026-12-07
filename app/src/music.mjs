@@ -6,6 +6,7 @@ import { liveSongs, getSong, artistSongs } from "./db.mjs";
 import { page, notFound, esc, idr } from "./views.mjs";
 import { search } from "./search.mjs";
 import { isAdmin } from "./auth.mjs";
+import { songRequestCard } from "./custom.mjs";
 
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
 const minPrice = () => Math.min(...Object.values(TIERS).map((t) => t.priceIdr));
@@ -147,6 +148,7 @@ export function mountMusic(app, db, deps = {}) {
       <div class="rights"><span>✓ Composition cleared</span><span>✓ Master recording cleared</span>${sold ? `<span>Licensed ${sold}×</span>` : ""}</div></div>
       <div class="card"><b>One licence covers the song and the recording.</b> <span class="mut">No extra fees to labels or collecting societies for the uses below.</span>
         ${Object.entries(TIERS).map(([k, t]) => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><div style="flex:1;min-width:220px"><b>${esc(t.name)} · ${idr(t.priceIdr)}</b><br><span class="mut" style="font-size:14px">${esc(t.usage)} ${esc(t.term)}.</span></div><a class="btn ghost sm" style="margin:0" href="/checkout/${esc(s.id)}?tier=${k}">Choose</a></div>`).join("")}</div>
+      ${songRequestCard(db, s)}
       ${more.length ? `<h2>More from ${esc(s.artist)}</h2><div>${more.map(trackRow).join("")}</div>` : ""}`, { on: "catalog", wide: true }));
   });
 

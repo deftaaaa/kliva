@@ -35,7 +35,8 @@ export const verifyPayload = (payloadJson, sig) => {
 };
 
 // Issue the licence for a paid order. Idempotent: a second call returns the existing licence.
-export function issueLicence(db, orderId) {
+// extra: for custom orders, { request_id, description, deliverable_sha256 } goes into the signed payload.
+export function issueLicence(db, orderId, extra = null) {
   const existing = db.prepare("SELECT * FROM licences WHERE order_id = ?").get(orderId);
   if (existing) return existing;
   const o = db.prepare(`SELECT o.*, s.title, s.id AS sid, a.name AS artist FROM orders o
@@ -52,6 +53,7 @@ export function issueLicence(db, orderId) {
     project: o.project || null,
     tier: o.tier, usage: tier.usage, term: tier.term, territory: "Worldwide",
     exclusive: false, amount_idr: o.amount_idr,
+    ...(extra ? { custom: extra } : {}),
   });
   const signature = signPayload(payload);
   db.prepare("INSERT INTO licences (id, order_id, payload, signature) VALUES (?, ?, ?, ?)").run(id, o.id, payload, signature);
@@ -87,6 +89,7 @@ export async function licencePdf(row) {
   doc.moveDown(1);
   row2("Licensee", [L.licensee.name, L.licensee.company, L.licensee.email].filter(Boolean).join(" · "));
   if (L.project) row2("Project", L.project);
+  if (L.custom) row2("Custom work", `${L.custom.description}${L.custom.deliverable_sha256 ? `\nDelivered file SHA-256: ${L.custom.deliverable_sha256}` : ""}`);
   row2("Rights granted", `Both rights in the song, the ${L.rights.join(" and the ")}, non-exclusive.`);
   row2(`Plan: ${TIERS[L.tier]?.name || L.tier}`, L.usage);
   row2("Term", L.term);

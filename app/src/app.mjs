@@ -13,6 +13,7 @@ import { sendEmail, mails } from "./mailer.mjs";
 import { createPayment, providerName, midtransSignatureOk, midtransStatus } from "./payments.mjs";
 import { issueLicence, checkLicence, licencePdf, signingKeys } from "./licence.mjs";
 import { page, notFound, esc, idr } from "./views.mjs";
+import { mountCustom } from "./custom.mjs";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
@@ -29,6 +30,8 @@ export function createApp(db, deps = {}) {
   app.use("/media", express.static(uploadDir, { fallthrough: false, maxAge: "1d", setHeaders: (r) => r.set("X-Content-Type-Options", "nosniff") }));
   mountPortal(app, db, deps, upload);
   mountMusic(app, db, deps); // accounts, dashboard, catalog (sets req.user)
+  const custom = mountCustom(app, db, deps); // chat + custom requests (/requests)
+  app.locals.custom = custom;
 
   // ---------- website + API ----------
   app.get("/", (_req, res) => existsSync(config.websiteFile) ? res.sendFile(config.websiteFile) : res.redirect("/artist"));
@@ -144,6 +147,8 @@ export function createApp(db, deps = {}) {
 
   const markPaid = (orderId) => {
     const { changes } = db.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now') WHERE id = ? AND status = 'pending'").run(orderId);
+    // Custom orders: the money is held and the licence waits for the buyer to accept the delivery.
+    if (db.prepare("SELECT kind FROM orders WHERE id = ?").get(orderId)?.kind === "custom") { if (changes) custom.onPaid(orderId); return null; }
     const lic = issueLicence(db, orderId);
     if (changes) notifyPaid(orderId, lic).catch((e) => console.error("paid emails failed:", e.message));
     return lic;
@@ -187,6 +192,7 @@ export function createApp(db, deps = {}) {
   app.get("/order/:orderId", (req, res) => {
     const o = db.prepare("SELECT o.*, s.title FROM orders o JOIN songs s ON s.id = o.song_id WHERE o.id = ?").get(req.params.orderId);
     if (!o) return res.status(404).send(notFound("Order"));
+    if (o.kind === "custom" && o.status !== "pending") return res.redirect(303, `/requests/${o.request_id}`);
     const lic = db.prepare("SELECT id FROM licences WHERE order_id = ?").get(o.id);
     const body = lic
       ? `<h1 class="ok">Paid. Your licence is ready.</h1><p>“${esc(o.title)}”, ${esc(TIERS[o.tier]?.name)} plan, ${idr(o.amount_idr)}.</p>
@@ -225,6 +231,7 @@ export function createApp(db, deps = {}) {
         <tr><th>Song</th><td>“${esc(L.song.title)}” by ${esc(L.song.artist)}</td></tr>
         <tr><th>Licensee</th><td>${esc([L.licensee.name, L.licensee.company].filter(Boolean).join(", "))}</td></tr>
         <tr><th>Plan</th><td>${esc(TIERS[L.tier]?.name || L.tier)}: ${esc(L.usage)}</td></tr>
+        ${L.custom ? `<tr><th>Custom work</th><td>${esc(L.custom.description)}</td></tr>` : ""}
         <tr><th>Term</th><td>${esc(L.term)}</td></tr>
         <tr><th>Issued</th><td>${esc(L.issued_at.slice(0, 10))}</td></tr>
       </table></div>
@@ -237,14 +244,14 @@ export function createApp(db, deps = {}) {
     const songs = db.prepare("SELECT s.*, a.name AS artist, a.email FROM songs s JOIN artists a ON a.id = s.artist_id WHERE s.status = 'pending' ORDER BY s.created_at").all();
     const orders = db.prepare("SELECT o.*, s.title FROM orders o JOIN songs s ON s.id = o.song_id ORDER BY o.created_at DESC LIMIT 50").all();
     const tok = esc(req.query.token);
-    res.send(page("Admin", `<p><a href="/admin/payouts?token=${tok}">Artist payouts →</a> · <a href="/admin/artists?token=${tok}">Verify artists →</a></p><h1>Songs waiting for review (${songs.length})</h1>
+    res.send(page("Admin", `<p><a href="/admin/payouts?token=${tok}">Artist payouts →</a> · <a href="/admin/artists?token=${tok}">Verify artists →</a> · <a href="/admin/requests?token=${tok}">Custom requests and disputes →</a></p><h1>Songs waiting for review (${songs.length})</h1>
       ${songs.map((s) => `<div class="card"><b>${esc(s.title)}</b> · ${esc(s.artist)} &lt;${esc(s.email)}&gt;<br>
         ${s.cover_file ? `<img src="/media/${esc(s.cover_file)}" alt="" width="72" height="72" style="float:right;border-radius:10px;object-fit:cover">` : ""}
         <span class="mut">${esc(s.genre || "")} ${esc(s.mood || "")} ${s.bpm || ""} BPM · performed by ${esc(s.performer || "")} · written by ${esc(s.composer || "")}${s.producer ? ` · produced by ${esc(s.producer)}` : ""}</span> ${JSON.parse(s.tags).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}
         ${s.audio_file ? `<audio controls src="/media/${esc(s.audio_file)}" style="width:100%;margin-top:8px"></audio>` : ""}
         <form method="post" action="/admin/songs/${esc(s.id)}?token=${tok}" style="display:flex;gap:8px">
           <button class="btn" name="status" value="live">Approve</button><input name="note" maxlength="300" placeholder="Reason if rejecting (sent to the artist)" style="margin-top:20px"><button class="btn ghost" name="status" value="rejected">Reject</button></form></div>`).join("") || `<p class="mut">Nothing to review.</p>`}
-      <h1>Recent orders</h1><div class="card"><table><tr><th>Order</th><th>Song</th><th>Amount</th><th>Artist 70%</th><th>Status</th></tr>
+      <h1>Recent orders</h1><div class="card"><table><tr><th>Order</th><th>Song</th><th>Amount</th><th>Artist share</th><th>Status</th></tr>
       ${orders.map((o) => `<tr><td><a href="/order/${esc(o.id)}">${esc(o.id)}</a><br><span class="mut">${esc(o.buyer_email)}</span></td><td>${esc(o.title)}</td><td>${idr(o.amount_idr)}</td><td>${idr(o.artist_share_idr)}</td><td>${esc(o.status)}</td></tr>`).join("")}</table></div>`));
   });
   app.post("/admin/songs/:id", (req, res) => {

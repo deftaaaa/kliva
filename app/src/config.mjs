@@ -46,3 +46,17 @@ export const TIERS = {
     term: "12 months from issue date",
   },
 };
+
+// Custom requests (chat + quote). DECIDED 2026-12-07: Kliva keeps 20%, artist gets 80%.
+// The other numbers are defaults from the design doc that Rafael has not decided yet.
+export const CUSTOM = {
+  artistShare: 0.8,
+  replyHours: 72, // artist must quote or decline within this, or the request expires
+  offerDays: 7, // an offer stays open this long
+  reviewDays: 3, // buyer has this long to accept or ask for a revision; silence = accepted (GUESS)
+  lateGraceDays: 3, // after the deadline plus this, the buyer may cancel for a full refund (GUESS)
+  minPriceIdr: 100_000, // floor for any offer; each artist sets their own "from" price on top (default Rp 500rb, GUESS)
+  maxOpenForNewBuyer: 3, // open requests for a buyer who has never paid
+  maxMessagesBeforeOffer: 20, // buyer messages allowed before the first offer
+  types: { edit: "Cut to length", instrumental: "No vocals", lyrics: "New lyrics", jingle: "New jingle", exclusive: "Exclusive rights" },
+};
