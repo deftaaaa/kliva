@@ -2,7 +2,11 @@
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const idr = (n) => "Rp " + Number(n).toLocaleString("id-ID");
 
-export const page = (title, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
+// Links Midtrans (and buyers) look for on every page.
+export const LEGAL_LINKS = [["/harga", "Harga"], ["/syarat", "Syarat &amp; Ketentuan"], ["/privasi", "Kebijakan Privasi"], ["/refund", "Kebijakan Refund"], ["/kontak", "Kontak"]];
+const FOOTER = `<footer class="legal">${LEGAL_LINKS.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</footer>`;
+
+export const page = (title, body, lang = "en") => `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Kliva</title>
 <style>
 :root{--bg:#060609;--fg:#F5F4FA;--mut:#a9a7b8;--holo:linear-gradient(90deg,#FF8FD0,#B69CFF,#6FD6FF,#7DFFCF,#FFF19A)}
@@ -21,7 +25,9 @@ input[type=checkbox],input[type=radio]{width:auto;margin-right:8px}
 .tier:has(input:checked){border-color:#B69CFF;background:rgba(182,156,255,.1)}
 .ok{color:#7DFFCF}.bad{color:#FF8FD0}.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.1);margin-right:4px}
 table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid rgba(255,255,255,.1);font-size:14px;vertical-align:top}
+footer.legal{margin-top:56px;padding-top:18px;border-top:1px solid rgba(255,255,255,.1);font-size:13px;color:var(--mut)}footer.legal a{color:var(--mut);margin-right:14px}
+.prose h2{font-size:20px;margin:28px 0 6px}.prose li{margin:4px 0}
 .err{background:rgba(255,143,208,.12);border:1px solid #FF8FD0;padding:12px;border-radius:12px}
-</style></head><body><main><a class="brand" href="/">kliva</a>${body}</main></body></html>`;
+</style></head><body><main><a class="brand" href="/">kliva</a>${body}${FOOTER}</main></body></html>`;
 
 export const notFound = (what = "Page") => page("Not found", `<h1>${esc(what)} not found</h1><p class="mut"><a href="/">Back to Kliva</a></p>`);

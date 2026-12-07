@@ -118,3 +118,18 @@ test("Grok search parses the model reply and drops unknown ids", async () => {
   assert.deepEqual(r.results.map((x) => x.id), ["morning-groove"]);
   assert.equal(r.results[0].reason, "Bright and fast.");
 });
+
+test("business pages Midtrans checks are public, in IDR, and linked from every page", async () => {
+  for (const [p, needle] of [["/harga", "Rp 149.000"], ["/syarat", "Syarat"], ["/privasi", "Pelindungan Data Pribadi"], ["/refund", "Refund"], ["/kontak", "musickliva@gmail.com"]]) {
+    const r = await fetch(base + p);
+    assert.equal(r.status, 200, p);
+    const html = await r.text();
+    assert.ok(html.includes(needle), `${p} should mention ${needle}`);
+    assert.ok(html.includes('href="/refund"') && html.includes('href="/kontak"'), `${p} footer links`);
+  }
+  const alias = await fetch(base + "/terms", { redirect: "manual" });
+  assert.equal(alias.status, 301);
+  assert.equal(alias.headers.get("location"), "/syarat");
+  const home = await (await fetch(base + "/")).text();
+  assert.ok(home.includes('href="/syarat"') && home.includes("Rp 149.000") && !/\$\d/.test(home));
+});
