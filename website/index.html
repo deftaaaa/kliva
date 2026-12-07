@@ -357,8 +357,8 @@ footer{padding:80px 0 34px;overflow:hidden}
 <script>
 {
   // URL Web App Google Apps Script yang menyimpan waitlist ke Google Sheets (lihat waitlist/README.md).
-  // Kosong = form belum tersambung; pengunjung diminta mencoba lagi nanti.
-  const WAITLIST_URL = "";
+  // Terhubung ke Sheet "Kliva Waitlist" milik Rafael. Kosongkan untuk mematikan form sementara.
+  const WAITLIST_URL = "https://script.google.com/macros/s/AKfycbxunbulf7QBP18PLvobW7ZZuYQQ_8pohKvzeCB8o_GH1JNFn10345a4jh-TNpLVc5_t/exec";
   const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
