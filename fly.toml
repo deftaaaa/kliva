@@ -1,0 +1,35 @@
+# Fly.io config. Deployed by .github/workflows/deploy.yml on every push to main.
+app = "kliva"
+primary_region = "sin"   # Singapore, closest to Indonesia
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8080"
+  DATA_DIR = "/data"
+  MIDTRANS_PRODUCTION = "false"   # sandbox until Rafael switches to live keys
+
+# SQLite database, uploaded songs and the licence signing key live here.
+[mounts]
+  source = "kliva_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/api/health"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
