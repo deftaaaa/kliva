@@ -285,6 +285,7 @@ textarea{min-height:92px;resize:vertical}
 .frm .btn{width:100%;margin-top:8px}
 .msg{font-size:14px;color:var(--fgs);margin-top:12px;min-height:20px}
 .msg a{font-weight:600;border-bottom:1px solid currentColor}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 @media(max-width:860px){.forms{grid-template-columns:1fr}}
 </style>
 <section class="band" id="daftar">
@@ -295,17 +296,21 @@ textarea{min-height:92px;resize:vertical}
 <form class="frm glass hb rv" id="fBuyer" novalidate>
 <h3>I need music</h3><p>Brands, agencies, small businesses and creators.</p>
 <label class="fld"><span>Name</span><input name="nama" autocomplete="name"></label>
+<label class="fld"><span>Email or WhatsApp</span><input name="kontak" autocomplete="email" placeholder="So we can reach you at launch"></label>
 <label class="fld"><span>You are</span><select name="tipe"><option>Content creator</option><option>Small business</option><option>Ad agency</option><option>Brand or company</option><option>Other</option></select></label>
 <label class="fld"><span>What you need music for</span><textarea name="butuh" placeholder="e.g. 30 second TikTok ad for a coffee brand, upbeat"></textarea></label>
-<button class="btn h" type="submit">Kirim melalui WhatsApp</button>
+<label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+<button class="btn h" type="submit">Join the waitlist</button>
 <p class="msg" aria-live="polite"></p>
 </form>
 <form class="frm glass rv" id="fMusic" novalidate>
 <h3>I make music</h3><p>List your songs as one of the first artists on Kliva.</p>
 <label class="fld"><span>Artist or label name</span><input name="nama"></label>
+<label class="fld"><span>Email or WhatsApp</span><input name="kontak" autocomplete="email" placeholder="So we can reach you at launch"></label>
 <label class="fld"><span>Link to your music</span><input name="link" type="url" placeholder="Spotify, YouTube or SoundCloud"></label>
 <label class="fld"><span>Who owns the rights?</span><select name="hak"><option>I own the song and the recording</option><option>A label or publisher owns part of it</option><option>Not sure</option></select></label>
-<button class="btn" type="submit">Kirim melalui WhatsApp</button>
+<label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+<button class="btn" type="submit">Join as an artist</button>
 <p class="msg" aria-live="polite"></p>
 </form>
 </div>
@@ -351,10 +356,11 @@ footer{padding:80px 0 34px;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
 <script>
 {
-  const WA = "6287885823014"; // Nomor WhatsApp resmi Kliva, format 62xxxxxxxxxx
+  // URL Web App Google Apps Script yang menyimpan waitlist ke Google Sheets (lihat waitlist/README.md).
+  // Terhubung ke Sheet "Kliva Waitlist" di akun Google Kliva. Kosongkan untuk mematikan form sementara.
+  const WAITLIST_URL = "https://script.google.com/macros/s/AKfycbwUijnQ3TAyXgfIT9GOajzaYy5pO5dH1A8Bs-ljqo85nI3wN_o4xetQ8hqie24WXea7/exec";
   const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const waLink = t => WA ? "https://wa.me/" + WA + "?text=" + encodeURIComponent(t) : "";
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   let lenis = null;
@@ -575,16 +581,23 @@ footer{padding:80px 0 34px;overflow:hidden}
     drawScreen(0, 0); loop();
   } catch (e) { hint.style.display = "none"; }
 
-  // ---------- forms -> WhatsApp ----------
-  document.getElementById("contact").textContent = WA ? "WhatsApp +" + WA : "Reach us through the forms above";
-  const hook = (id, build) => { const f = document.getElementById(id), msg = f.querySelector(".msg");
+  // ---------- forms -> Google Sheets ----------
+  document.getElementById("contact").textContent = "X: @KlivaMusic";
+  const hook = (id, form) => { const f = document.getElementById(id), msg = f.querySelector(".msg"), btn = f.querySelector("button[type=submit]");
     f.addEventListener("submit", async e => { e.preventDefault(); const d = Object.fromEntries(new FormData(f));
-      if (!String(d.nama || "").trim()) { msg.textContent = "Please add your name first."; f.querySelector("[name=nama]").focus(); return; }
-      const text = build(d), href = waLink(text);
-      if (href) msg.innerHTML = 'Thanks! <a href="' + esc(href) + '" target="_blank" rel="noopener">Open WhatsApp to send it</a>';
-      else { try { await navigator.clipboard.writeText(text); msg.textContent = "Thanks! Your message is copied. Send it to Kliva's official contact."; } catch { msg.textContent = text; } } }); };
-  hook("fBuyer", d => "Hi Kliva team, I'd like to join the waitlist.\nName: " + d.nama + "\nI am: " + d.tipe + "\nI need music for: " + (d.butuh || "-"));
-  hook("fMusic", d => "Hi Kliva team, I make music and want to join.\nName: " + d.nama + "\nMusic: " + (d.link || "-") + "\nRights: " + d.hak);
+      for (const [k, label] of [["nama", "your name"], ["kontak", "an email or WhatsApp number"]])
+        if (!String(d[k] || "").trim()) { msg.textContent = "Please add " + label + " first."; f.querySelector("[name=" + k + "]").focus(); return; }
+      if (!WAITLIST_URL) { msg.textContent = "The waitlist opens soon. Please try again in a few days."; return; }
+      btn.disabled = true; msg.textContent = "Sending...";
+      try {
+        const r = await fetch(WAITLIST_URL, { method: "POST", body: new URLSearchParams({ ...d, form, page: location.href }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || j.ok === false) throw new Error(j.error || r.status);
+        f.reset(); msg.textContent = "Thanks, you're on the list! We'll be in touch before launch.";
+      } catch { msg.textContent = "Something went wrong. Please try again in a minute."; }
+      finally { btn.disabled = false; } }); };
+  hook("fBuyer", "buyer");
+  hook("fMusic", "artist");
 }
 </script>
 </body>
