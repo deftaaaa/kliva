@@ -16,6 +16,7 @@ import { issueLicence, checkLicence, licencePdf, signingKeys } from "./licence.m
 import { page, notFound, esc, idr } from "./views.mjs";
 import { mountCustom } from "./custom.mjs";
 import { mountLegal } from "./legal.mjs";
+import { mountStats, visitorId, logSearch } from "./stats.mjs";
 import { mountTrust, onLicenceIssued, orderTrustLinks, normalizeChannel } from "./trust.mjs";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -31,8 +32,10 @@ export function createApp(db, deps = {}) {
   app.use(express.json({ limit: "100kb" }));
   app.use(express.urlencoded({ extended: false, limit: "100kb" }));
   app.use("/media", express.static(uploadDir, { fallthrough: false, maxAge: "1d", setHeaders: (r) => r.set("X-Content-Type-Options", "nosniff") }));
+  app.use(visitorId); // anonymous id so stats count each person once per day
   mountPortal(app, db, deps, upload);
   mountMusic(app, db, deps); // accounts, dashboard, catalog (sets req.user)
+  mountStats(app, db, { artistForUser }); // creator stats + demand insights
   mountAgreement(app);
   const custom = mountCustom(app, db, deps); // chat + custom requests (/requests)
   app.locals.custom = custom;
@@ -45,7 +48,9 @@ export function createApp(db, deps = {}) {
   app.post("/api/search", async (req, res) => {
     const brief = clean(req.body?.brief, 500);
     if (!brief) return res.status(400).json({ error: "Describe what you need music for." });
-    res.json(await search(brief, liveSongs(db), deps));
+    const r = await search(brief, liveSongs(db), deps);
+    logSearch(db, req, { source: "brief", query: brief, results: r.results });
+    res.json(r);
   });
   app.get("/licence-public-key.pem", (_req, res) => res.type("text/plain").send(signingKeys().publicPem));
 
