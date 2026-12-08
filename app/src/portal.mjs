@@ -152,6 +152,7 @@ export function mountPortal(app, db, deps = {}, upload) {
       const payouts = db.prepare("SELECT * FROM payouts WHERE artist_id = ? ORDER BY paid_at DESC LIMIT 20").all(artist.id);
       const pi = payoutInfo(artist);
       music = `<h2>Your music · ${esc(artist.name)}${artist.verified ? " ✓" : ""}</h2><p class="mut" style="margin-top:-6px;font-size:14px"><a href="/artists/${esc(artist.id)}">View your public artist page</a> · <a href="/dashboard/profile">Edit photo and bio</a></p>
+      <div class="row" style="margin-top:4px"><a class="btn ghost sm" style="margin:0" href="/dashboard/stats">Song stats: plays, saves, licences</a><a class="btn ghost sm" style="margin:0" href="/dashboard/trends">What buyers are looking for</a></div>
       <div class="stats">
         <div class="stat"><b>${songs.filter((s) => s.status === "live").length}</b><span>songs live</span></div>
         <div class="stat"><b>${m.sales}</b><span>licences sold</span></div>
