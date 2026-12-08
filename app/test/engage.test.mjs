@@ -62,7 +62,7 @@ test("sale: buyer and artist get in-app + email; artist with verified WhatsApp g
   // Buyer with a confirmed account buys it.
   const cb = await signup("Budi", "budi@example.com"); await verifyEmail(cb);
   const waBefore = waOutbox.length;
-  const co = await post(`/checkout/${songId}`, { tier: "creator", name: "Budi", email: "budi@example.com" }, cb);
+  const co = await post(`/checkout/${songId}`, { tier: "creator", name: "Budi", email: "budi@example.com", agree: "1" }, cb);
   await post(co.headers.get("location"), {}, cb); await tick();
 
   const buyerInbox = await (await get("/notifications", cb)).text();
@@ -84,7 +84,7 @@ test("sale: buyer and artist get in-app + email; artist with verified WhatsApp g
   const prefs = { "licence.email": "1", "licence.wa": "1", "review.email": "1", "payout.email": "1", "payout.wa": "1", "request.email": "1", "request.wa": "1" };
   await post("/dashboard/notifications/prefs", prefs, ca);
   const [w2, e2] = [waOutbox.length, outbox.length];
-  const co2 = await post(`/checkout/${songId}`, { tier: "business", name: "Guest", email: "guest@example.com" });
+  const co2 = await post(`/checkout/${songId}`, { tier: "business", name: "Guest", email: "guest@example.com", agree: "1" });
   await post(co2.headers.get("location"), {}); await tick();
   assert.equal(waOutbox.slice(w2).filter((m) => m.to === "6281234567890").length, 0, "no WhatsApp");
   assert.ok(!outbox.slice(e2).some((m) => m.to === "nadia@example.com"), "no sale email");

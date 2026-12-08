@@ -148,7 +148,7 @@ export function mountFavorites(app, db) {
     const ideas = songs.slice(0, 5).flatMap((s) => similarSongs(db, s, 4, pool)).filter((s) => !have.has(s.id) && !seen.has(s.id) && seen.add(s.id)).slice(0, 6);
     res.send(page(c.name, `<style>${MUSIC_CSS}${HEART_CSS}${COL_CSS}</style><p><a href="/collections">← Saved</a></p>
       <span class="eyebrow">Collection</span><h1>${esc(c.name)}</h1><p class="mut">${songs.length} song${songs.length === 1 ? "" : "s"}</p>
-      ${songs.length ? `<div>${songs.map((s, i) => trackRow(s, i, `<form method="post" action="/collections/${esc(c.id)}/remove"><input type="hidden" name="song" value="${esc(s.id)}"><button class="linkbtn" aria-label="Remove ${esc(s.title)} from ${esc(c.name)}" title="Remove from this collection">✕</button></form>`)).join("")}</div>`
+      ${songs.length ? `<div>${songs.map((s, i) => trackRow(s, i, `<form method="post" action="/collections/${esc(c.id)}/remove"><input type="hidden" name="song" value="${esc(s.id)}"><button class="xbtn" aria-label="Remove ${esc(s.title)} from ${esc(c.name)}" title="Remove from this collection">✕</button></form>`)).join("")}</div>`
         : `<div class="card"><p class="mut" style="margin:0">Nothing here yet. Save songs from the catalog with the heart, or use “Add to collection” on a song page.</p><a class="btn" href="/catalog">Browse the catalog</a></div>`}
       ${ideas.length ? `<h2>Ideas for this collection</h2><div>${ideas.map((x, i) => trackRow(x, i)).join("")}</div>` : ""}
       <details class="card" style="margin-top:40px"><summary>Rename or delete</summary>
@@ -187,7 +187,7 @@ export const addToCollection = (db, user, song, savedTo) => {
   return `<details class="addto"${savedName ? " open" : ""}><summary>Add to collection</summary>
     ${savedName ? `<p class="ok" style="margin:10px 0 0;font-size:14px">✓ Added to <a href="/collections/${esc(savedTo)}">${esc(savedName)}</a></p>` : ""}
     <div class="row" style="margin-top:8px">${cols.map((c) => c.has ? `<span class="tag" style="text-transform:none">✓ ${esc(c.name)}</span>`
-      : `<form method="post" action="/collections/${esc(c.id)}/add"><input type="hidden" name="song" value="${esc(song.id)}"><button class="chip">+ ${esc(c.name)}</button></form>`).join("")}</div>
+      : `<form method="post" action="/collections/${esc(c.id)}/add"><input type="hidden" name="song" value="${esc(song.id)}"><button class="addchip">+ ${esc(c.name)}</button></form>`).join("")}</div>
     <form method="post" action="/collections" class="row" style="margin-top:6px"><input type="hidden" name="song" value="${esc(song.id)}"><input name="name" maxlength="60" placeholder="New collection, e.g. Client X" required style="max-width:280px"><button class="btn ghost sm" style="margin:0">Create and add</button></form></details>`;
 };
 
@@ -204,7 +204,7 @@ export const COL_CSS = `
 .col .mosaic:has(> :only-child)>*{grid-column:1/-1;grid-row:1/-1}
 .col .empty{grid-column:1/-1;display:grid;place-items:center;font-size:48px;color:var(--pink);background:radial-gradient(circle,rgba(255,143,208,.18),transparent 70%)}
 .col.new{justify-content:center;border:1px dashed var(--line)}.col.new label{margin:0 0 6px}.col.new .btn{margin-top:10px;align-self:flex-start}
-.linkbtn{background:none;border:0;color:var(--dim);font:inherit;font-size:15px;cursor:pointer;width:32px;height:32px;border-radius:50%}.linkbtn:hover{background:rgba(255,143,208,.1)}.linkbtn:hover{color:var(--pink)}
+.xbtn{background:none;border:0;color:var(--dim);font:inherit;font-size:15px;cursor:pointer;width:32px;height:32px;border-radius:50%}.xbtn:hover{background:rgba(255,143,208,.1)}.linkbtn:hover{color:var(--pink)}
 .trow form{margin:0}
 .addto{margin-top:16px}.addto summary{cursor:pointer;color:var(--fgs);font-size:14px}.addto summary:hover{color:var(--fg)}
-.chip{font:inherit;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg);cursor:pointer}.chip:hover{background:rgba(255,255,255,.1)}`;
+.addchip{font:inherit;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg);cursor:pointer}.addchip:hover{background:rgba(255,255,255,.1)}`;
