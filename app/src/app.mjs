@@ -10,7 +10,7 @@ import { mountMusic } from "./music.mjs";
 import { mountAgreement, AGREEMENT_PATH, AGREEMENT_VERSION } from "./agreement.mjs";
 import { makeUpload, checkImage } from "./uploads.mjs";
 import { isAdmin } from "./auth.mjs";
-import { sendEmail, mails } from "./mailer.mjs";
+import { sendEmail, mails, emailTransport } from "./mailer.mjs";
 import { createPayment, providerName, midtransSignatureOk, midtransStatus } from "./payments.mjs";
 import { issueLicence, checkLicence, licencePdf, signingKeys } from "./licence.mjs";
 import { page, notFound, esc, idr } from "./views.mjs";
@@ -316,7 +316,7 @@ export function createApp(db, deps = {}) {
     const songs = db.prepare("SELECT s.*, a.name AS artist, a.email FROM songs s JOIN artists a ON a.id = s.artist_id WHERE s.status = 'pending' ORDER BY s.created_at").all();
     const orders = db.prepare("SELECT o.*, s.title FROM orders o JOIN songs s ON s.id = o.song_id ORDER BY o.created_at DESC LIMIT 50").all();
     const tok = esc(req.query.token);
-    res.send(page("Admin", `<p class="mut" style="font-size:14px">Search: ${config.xaiKey ? `AI (Grok, ${esc(config.grokModel)})` : "keyword fallback. Add the GitHub secret XAI_API_KEY and redeploy to turn on AI search."} · Email: ${process.env.RESEND_API_KEY ? "on" : "off (RESEND_API_KEY)"}</p>
+    res.send(page("Admin", `<p class="mut" style="font-size:14px">Search: ${config.xaiKey ? `AI (Grok, ${esc(config.grokModel)})` : "keyword fallback. Add the GitHub secret XAI_API_KEY and redeploy to turn on AI search."} · Email: ${emailTransport() || "off (set SMTP_USER + SMTP_PASS, or RESEND_API_KEY)"}</p>
       <p><a href="/admin/payouts?token=${tok}">Artist payouts →</a> · <a href="/admin/artists?token=${tok}">Verify artists →</a> · <a href="/admin/requests?token=${tok}">Custom requests and disputes →</a> · <a href="/admin/trust?token=${tok}">Help, refunds, claims, faktur →</a> · <a href="/admin/analytics?token=${tok}">Analytics →</a> · <a href="/admin/health?token=${tok}">Errors &amp; backups →</a></p><h1>Songs waiting for review (${songs.length})</h1>
       ${songs.map((s) => `<div class="card"><b>${esc(s.title)}</b> · ${esc(s.artist)} &lt;${esc(s.email)}&gt;<br>
         ${s.cover_file ? `<img src="/media/${esc(s.cover_file)}" alt="" width="72" height="72" style="float:right;border-radius:10px;object-fit:cover">` : ""}
