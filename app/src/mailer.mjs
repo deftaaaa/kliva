@@ -43,6 +43,7 @@ export const mails = {
       : `Hi ${a.name},\n\nWe couldn't approve "${song.title}" this time.${note ? `\n\nReason: ${note}` : ""}\n\nYou can upload a new version from your dashboard: ${config.baseUrl}/dashboard${sign}` }),
   sale: (a, o, share) => ({ to: a.email, subject: `You made a sale: "${o.title}"`,
     text: `Hi ${a.name},\n\n"${o.title}" was just licensed (${o.tierName} plan). Your share: Rp ${share.toLocaleString("id-ID")}.\n\nSee your earnings: ${config.baseUrl}/dashboard${sign}` }),
+  custom: (to, subject, text) => ({ to, subject, text: text + sign }),
   payout: (a, p) => ({ to: a.email, subject: "Kliva sent your payout",
     text: `Hi ${a.name},\n\nWe sent Rp ${p.amount_idr.toLocaleString("id-ID")} to your account.${p.reference ? ` Transfer reference: ${p.reference}.` : ""}\n\nDetails in your dashboard: ${config.baseUrl}/dashboard${sign}` }),
 };

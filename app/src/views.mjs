@@ -11,7 +11,7 @@ export const idr = (n) => "Rp " + Number(n).toLocaleString("id-ID");
 export const requestContext = new AsyncLocalStorage();
 
 // Links Midtrans (and buyers) look for on every page.
-export const LEGAL_LINKS = [["/harga", "Harga"], ["/syarat", "Syarat &amp; Ketentuan"], ["/privasi", "Kebijakan Privasi"], ["/refund", "Kebijakan Refund"], ["/kontak", "Kontak"]];
+export const LEGAL_LINKS = [["/harga", "Harga"], ["/syarat", "Syarat &amp; Ketentuan"], ["/lisensi", "Perjanjian Lisensi"], ["/privasi", "Kebijakan Privasi"], ["/refund", "Kebijakan Refund"], ["/kontak", "Kontak"]];
 
 const LOGO = `<svg style="display:block;height:auto" role="img" aria-label="Kliva" width="88" height="33" viewBox="0 0 420 160" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="happ" x1="226" y1="128" x2="308" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0.00" stop-color="#FF8FD0"></stop><stop offset="0.25" stop-color="#B69CFF"></stop><stop offset="0.50" stop-color="#6FD6FF"></stop><stop offset="0.75" stop-color="#7DFFCF"></stop><stop offset="1.00" stop-color="#FFF19A"></stop></linearGradient><linearGradient id="dapp" x1="170" y1="18" x2="206" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0.00" stop-color="#FF8FD0"></stop><stop offset="0.25" stop-color="#B69CFF"></stop><stop offset="0.50" stop-color="#6FD6FF"></stop><stop offset="0.75" stop-color="#7DFFCF"></stop><stop offset="1.00" stop-color="#FFF19A"></stop></linearGradient></defs><g stroke="#F5F4FA" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"><path d="M40 22 V130"></path><path d="M44 100 L98 60"></path><path d="M66 86 L102 130"></path><path d="M145 22 V130"></path><path d="M188 80 V130"></path><circle cx="362" cy="102" r="28"></circle><path d="M390 76 V130"></path></g><path d="M228 96 L254 128 L306 52" stroke="url(#happ)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="188" cy="34" r="18" fill="url(#dapp)"></circle><circle cx="188" cy="34" r="5" fill="#060609"></circle><circle cx="188" cy="34" r="11" stroke="#060609" stroke-opacity="0.25" stroke-width="1.5"></circle></svg>`;
 
@@ -84,12 +84,52 @@ code{font-family:"Geist Mono",monospace;font-size:.9em;color:var(--fgs)}
 footer.site{font-size:12px;max-width:1100px;margin:0 auto;padding:30px max(5vw,18px) 40px;border-top:1px solid var(--line);color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 footer.site a{color:var(--dim)}footer.site .legal a{margin-left:16px}footer.site .legal{text-align:right}
 .prose h2{font-size:20px;margin:28px 0 6px}.prose li{margin:4px 0}
+/* custom requests: inbox, chat, offer cards */
+.badge{font:700 10.5px Geist,sans-serif;font-style:normal;background:var(--pink);color:#0b0a12;border-radius:99px;padding:1px 6px;vertical-align:1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;padding:7px 13px;border-radius:99px;border:1px solid rgba(255,255,255,.2);color:var(--fgs);cursor:pointer}
+.chip input{margin:0}.chip:has(input:checked){border-color:var(--lilac);background:rgba(182,156,255,.16);color:var(--fg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:600px){.two{grid-template-columns:1fr}}
+.inbox{display:flex;flex-direction:column;gap:8px}
+.req{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--fg);text-decoration:none}
+.req:hover{background:rgba(255,255,255,.06);color:var(--fg)}.req.new{border-color:rgba(182,156,255,.6)}.req.new b::after{content:" •";color:var(--pink)}
+.req .rq{flex:1;line-height:1.35;font-size:15px}.req .rs{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.one{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.av{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;font:700 14px Unbounded,sans-serif;color:#0b0a12;background:var(--holo)}
+.chatwrap{display:grid;grid-template-columns:1fr 300px;gap:22px;align-items:start}.chatwrap .side{position:sticky;top:92px;margin:0;font-size:15px}
+@media(max-width:860px){.chatwrap{grid-template-columns:1fr}.chatwrap .side{position:static;order:-1}}
+.msgs{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.m{max-width:78%;padding:10px 14px;border-radius:18px 18px 18px 6px;background:rgba(255,255,255,.07);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.m.me{align-self:flex-end;border-radius:18px 18px 6px 18px;background:rgba(182,156,255,.18);border-color:rgba(182,156,255,.4)}
+.m .t{display:block;font-size:11px;color:var(--dim);margin-top:4px;white-space:normal}.m .t form{display:inline}.m .t button{background:none;border:0;color:var(--dim);font:inherit;cursor:pointer;padding:0;text-decoration:underline}
+.sys{align-self:center;text-align:center;max-width:90%;font-size:13px;color:var(--fgs)}.sys span{font:500 10.5px "Geist Mono",monospace;color:var(--dim)}
+.warn{align-self:center;text-align:center;font-size:12.5px;color:var(--butter);padding:6px 12px;border:1px dashed rgba(255,241,154,.45);border-radius:12px;max-width:90%}
+.offer{position:relative;align-self:stretch;max-width:520px;display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:20px;background:var(--glass);border:1px solid var(--line)}
+.offer.old{opacity:.55}.offer.old::before{display:none}.offer audio{margin:6px 0}
+.price{font:700 26px Unbounded,sans-serif;letter-spacing:-.03em}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--fgs)}.kv b{color:var(--fg);font-weight:500;text-align:right}
+.composer{display:flex;gap:10px;align-items:flex-end;margin-top:14px}.composer textarea{min-height:48px;resize:vertical}.composer .btn{margin:0}
+.steps{list-style:none;padding:0;margin:0 0 12px}.steps li{position:relative;padding:0 0 12px 24px;font-size:14px;color:var(--dim)}
+.steps li::before{content:"";position:absolute;left:0;top:5px;width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(255,255,255,.3)}
+.steps li.done{color:var(--fg)}.steps li.done::before{background:var(--mint);border-color:var(--mint)}.steps li.now{color:var(--fg)}.steps li.now::before{background:var(--holo);border:0;box-shadow:0 0 0 4px rgba(182,156,255,.25)}
+.steps li span{display:block;font-size:12.5px;color:var(--fgs)}
+.shield{font-size:13.5px;padding:10px 12px;border-radius:14px;background:rgba(125,255,207,.08);border:1px solid rgba(125,255,207,.4);margin-top:12px}
+.timer{color:var(--butter)}.earn b{font:700 18px Unbounded,sans-serif}
+.linkbtn{background:none;border:0;color:var(--fgs);font:inherit;font-size:14px;cursor:pointer;padding:0;text-decoration:underline;margin-top:10px}.linkbtn.bad{color:var(--pink)}
+.art{display:inline-block;flex:none;border-radius:12px;object-fit:cover;background:conic-gradient(from 200deg,#ff8fd0,#b69cff,#6fd6ff,#7dffcf,#fff19a,#ff8fd0)}
+@media(max-width:860px){.chatwrap .side .steps{display:none}}
+@media(max-width:430px){nav.top .nl{gap:11px;font-size:13.5px}nav.top .brand svg{width:62px}nav.top .in{padding-left:14px;gap:8px}}
+a.stat{color:var(--fg);text-decoration:none}a.stat:hover{border-color:var(--lilac)}
+/* buyer trust: stars, reviews, order links (src/trust.mjs) */.stars{display:inline-block;letter-spacing:2px;line-height:1;background:linear-gradient(90deg,var(--butter) var(--s),rgba(255,255,255,.18) var(--s));-webkit-background-clip:text;background-clip:text;color:transparent;vertical-align:-1px}
+.rate{border:0;padding:0;margin:12px 0 0;display:inline-flex;flex-direction:row-reverse;gap:4px}.rate input{position:absolute;opacity:0;width:1px;height:1px}
+.rate label{margin:0;font-size:32px;line-height:1;color:rgba(255,255,255,.2);cursor:pointer;transition:color .15s,transform .15s}.rate label:hover{transform:scale(1.12)}
+.rate input:checked~label,.rate label:hover,.rate label:hover~label{color:var(--butter)}.rate input:focus-visible+label{outline:2px solid var(--cyan);outline-offset:2px;border-radius:6px}
+.review .reply{margin-top:12px;padding:10px 14px;border-left:2px solid var(--lilac);background:rgba(182,156,255,.07);border-radius:0 12px 12px 0;font-size:14.5px}
+.trustbar{display:flex;flex-wrap:wrap;gap:8px 22px;padding:16px 22px;font-size:14.5px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;
 
-const navHtml = (user, on) => `<nav class="top"><div class="in"><a class="brand" href="/" aria-label="Kliva home">${LOGO}</a><div class="nl">
+const navHtml = (user, on, unread = 0) => `<nav class="top"><div class="in"><a class="brand" href="/" aria-label="Kliva home">${LOGO}</a><div class="nl">
   <a href="/catalog" class="${on === "catalog" ? "on" : ""}">Catalog</a><a href="/artist" class="hide-sm ${on === "artist" ? "on" : ""}">Sell your music</a>
-  ${user ? `<a href="/dashboard" class="${on === "dashboard" ? "on" : ""}">Dashboard</a><form method="post" action="/logout"><button>Log out</button></form>`
+  ${user ? `<a href="/requests" class="${on === "messages" ? "on" : ""}">Messages${unread ? ` <i class="badge" aria-label="${unread} unread">${unread}</i>` : ""}</a><a href="/dashboard" class="${on === "dashboard" ? "on" : ""}">Dashboard</a><form method="post" action="/logout"><button>Log out</button></form>`
     : `<a href="/login" class="${on === "login" ? "on" : ""}">Log in</a><a class="btn sm" href="/signup">Sign up</a>`}</div></div></nav>`;
 
 // opts: { on: active nav item, wide: wider main column for grids, lang, meta: SEO tags (see seo.mjs headTags) }
@@ -99,7 +139,7 @@ export const page = (title, body, opts = {}) => { if (typeof opts === "string") 
 ${headTags(`${title} · Kliva`, opts.meta)}<script src="/k.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>${CSS}</style></head><body><div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-${navHtml(requestContext.getStore()?.user, opts.on)}<main${opts.wide ? ' class="wide"' : ""}>${body}</main>
+${navHtml(requestContext.getStore()?.user, opts.on, requestContext.getStore()?.unread)}<main${opts.wide ? ' class="wide"' : ""}>${body}</main>
 <footer class="site mono"><span>Music licensing for ads and creators</span><span class="legal"><a href="/verify">Verify a licence</a>${LEGAL_LINKS.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</span></footer></body></html>`; };
 
 export const notFound = (what = "Page") => page("Not found", `<h1>${esc(what)} not found</h1><p class="mut"><a href="/">Back to Kliva</a></p>`);

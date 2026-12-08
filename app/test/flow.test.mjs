@@ -65,7 +65,7 @@ test("upload without rights confirmation is refused", async () => {
 });
 
 test("checkout with mock payment issues a signed, verifiable licence PDF", async () => {
-  const co = await fetch(`${base}/checkout/morning-groove`, { method: "POST", body: form({ tier: "business", name: "Dana", email: "dana@brand.co", company: "Kopi Pagi" }), redirect: "manual" });
+  const co = await fetch(`${base}/checkout/morning-groove`, { method: "POST", body: form({ tier: "business", name: "Dana", email: "dana@brand.co", company: "Kopi Pagi", agree: "1" }), redirect: "manual" });
   assert.equal(co.status, 303);
   const payUrl = co.headers.get("location");
   assert.match(payUrl, /^\/pay\/mock\/ord_/);

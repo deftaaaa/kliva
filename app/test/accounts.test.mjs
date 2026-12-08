@@ -33,7 +33,7 @@ const uploadSong = (cookie, title) => {
   return post("/artist", fd, cookie);
 };
 const buy = async (song, email, cookie) => {
-  const co = await post(`/checkout/${song}`, { tier: "creator", name: "Budi", email, company: "Warung Budi" }, cookie);
+  const co = await post(`/checkout/${song}`, { tier: "creator", name: "Budi", email, company: "Warung Budi", agree: "1" }, cookie);
   await post(co.headers.get("location"), {}, cookie);
   return co.headers.get("location").split("/").pop();
 };
@@ -173,4 +173,20 @@ test("music pages: cover art, credits, artist profile with photo, bio, links and
   for (const [k, v] of Object.entries({ name: "Raka", artist_name: "Raka" })) bad.append(k, v);
   bad.append("photo", new Blob(["<html>not an image</html>"], { type: "image/png" }), "x.png");
   assert.equal((await post("/dashboard/profile", bad, c)).status, 400, "fake image refused");
+});
+
+test("licence agreement: public Indonesian page, checkout needs consent, PDF and payload cite v1.0", async () => {
+  const ag = await (await get("/lisensi")).text();
+  assert.match(ag, /Perjanjian Lisensi Sinkronisasi Kliva/); assert.match(ag, /lang="id"/); assert.match(ag, /Rp 1\.490\.000/);
+  assert.ok(!/\[[^\]]*(____|kota|PPN)/.test(ag), "no unfilled placeholders");
+  const no = await post("/checkout/morning-groove", { tier: "creator", name: "A", email: "a@example.com" });
+  assert.equal(no.status, 400); assert.match(await no.text(), /agree to the licence agreement/);
+  const orderId = await buy("going-home", "sari@example.com");
+  const lic = db.prepare("SELECT l.* FROM licences l WHERE order_id = ?").get(orderId);
+  const L = JSON.parse(lic.payload);
+  assert.equal(L.agreement.version, "1.0"); assert.match(L.agreement.url, /\/lisensi$/); assert.match(L.usage_id, /Konten organik/);
+  const pdf = Buffer.from(await (await get(`/licences/${lic.id}.pdf`)).arrayBuffer());
+  assert.equal(pdf.subarray(0, 4).toString(), "%PDF");
+  assert.ok(!pdf.toString("latin1").includes("has not been reviewed by a lawyer"));
+  assert.match(await (await get("/")).text(), /./);
 });

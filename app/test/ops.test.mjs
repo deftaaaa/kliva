@@ -81,7 +81,7 @@ test("funnel counts one visitor from page view to paid", async () => {
   await beacon("paid", "/fake"); // not a client event: ignored
   await fetch(`${base}/catalog?brief=${encodeURIComponent("zzzqqq nothing")}`, { headers: h });
   await fetch(`${base}/checkout/${id}`, { headers: h });
-  const r = await fetch(`${base}/checkout/${id}`, { method: "POST", headers: { ...UA, Cookie: cookie }, body: new URLSearchParams({ tier: "creator", name: "A", email: "a@x.co" }), redirect: "manual" });
+  const r = await fetch(`${base}/checkout/${id}`, { method: "POST", headers: { ...UA, Cookie: cookie }, body: new URLSearchParams({ tier: "creator", name: "A", email: "a@x.co", agree: "1" }), redirect: "manual" });
   const payUrl = r.headers.get("location");
   await fetch(base + payUrl, { method: "POST", headers: UA, redirect: "manual" }); // webhook-like: no visitor cookie
 
