@@ -75,7 +75,7 @@ export function privacyPage() {
       <li><b>Musisi:</b> nama artis atau label, email, file lagu, dan informasi lagu.</li>
       <li><b>Waitlist:</b> data yang Anda isi di formulir pendaftaran.</li>
       <li><b>Pembayaran:</b> diproses oleh Midtrans. Kami hanya menerima status pembayaran dan nomor referensi, bukan data kartu atau rekening.</li>
-      <li><b>Statistik pemakaian:</b> halaman yang dibuka, pencarian, lagu yang diputar, dan langkah checkout, terhubung ke kode acak di cookie <code>kv</code>.
+      <li><b>Statistik pemakaian:</b> halaman yang dibuka, pencarian, lagu yang diputar, dan langkah checkout, terhubung ke kode acak di cookie <code>kv_vid</code>.
         Kami tidak menyimpan alamat IP dan tidak memakai pelacak pihak ketiga. Browser dengan pengaturan "Do Not Track" tidak dihitung.</li></ul>
 
     <h2>2. Untuk apa data dipakai</h2>

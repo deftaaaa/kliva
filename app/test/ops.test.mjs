@@ -72,7 +72,7 @@ test("funnel counts one visitor from page view to paid", async () => {
   const id = songId();
   // First visit sets the visitor cookie.
   const first = await fetch(`${base}/catalog`, { headers: UA });
-  const cookie = first.headers.get("set-cookie").match(/kv=[^;]+/)[0];
+  const cookie = first.headers.get("set-cookie").match(/kv_vid=[^;]+/)[0];
   const h = { ...UA, Cookie: cookie, "Content-Type": "application/json" };
   const beacon = (n, p, extra = {}) => fetch(`${base}/api/e`, { method: "POST", headers: h, body: JSON.stringify({ n, p, s: "sess1", r: "https://www.instagram.com/", u: { source: "instagram" }, ...extra }) });
   assert.equal((await beacon("page_view", "/catalog")).status, 204);

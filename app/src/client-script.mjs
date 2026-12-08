@@ -1,6 +1,6 @@
 // /k.js: the one small script every page loads (landing page included). It sends page views,
 // preview plays and button clicks to /api/e, and browser errors to /api/client-errors.
-// ~1.5 KB, no cookies of its own (the server sets the "kv" visitor id), respects Do Not Track.
+// ~1.5 KB, no cookies of its own (the server sets the "kv_vid" visitor id), respects Do Not Track.
 export const CLIENT_JS = `(()=>{try{
 if(navigator.doNotTrack==="1"||window.__kv)return;window.__kv=1;
 const send=(u,d)=>{const b=JSON.stringify(d);if(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{type:"application/json"})))return;fetch(u,{method:"POST",body:b,headers:{"Content-Type":"application/json"},keepalive:true}).catch(()=>{})};

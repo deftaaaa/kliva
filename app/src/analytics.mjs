@@ -1,10 +1,10 @@
 // First-party product analytics: where do visitors drop off before paying?
-// No third-party script, no IP addresses stored. Each browser gets a random "kv" cookie id so the
+// No third-party script, no IP addresses stored. Each browser gets a random "kv_vid" cookie id so the
 // funnel can count people, not page loads. Browser events come from /k.js; the steps that matter
 // for money (search, checkout, order, paid) are recorded on the server so ad blockers can't hide them.
 import { randomBytes } from "node:crypto";
 
-const COOKIE = "kv";
+const COOKIE = "kv_vid"; // same cookie as the creator stats (stats.mjs), so one visitor = one id
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|curl|wget|python|go-http|node-fetch|undici|uptime|monitor/i;
 const CLIENT_EVENTS = new Set(["page_view", "preview_play", "cta_click", "waitlist_submit"]);
 
@@ -32,6 +32,7 @@ export const isBot = (req) => !req.headers["user-agent"] || BOT.test(req.headers
 
 // Middleware: give every browser a visitor id (req.visitor). One year, first-party, not readable by JS.
 export const visitorMiddleware = () => (req, res, next) => {
+  if (req.visitor) return next(); // already set by another middleware reading the same cookie
   let v = readCookie(req, COOKIE);
   if (!/^[A-Za-z0-9_-]{8,32}$/.test(v)) {
     v = randomBytes(12).toString("base64url");
