@@ -15,7 +15,8 @@ Every push to `main` runs the tests and deploys through [.github/workflows/deplo
 | `ADMIN_TOKEN` | yes | 16+ random characters, opens `/admin?token=…` |
 | `MIDTRANS_SERVER_KEY` | for checkout | sandbox Server Key (`SB-Mid-server-…`). Without it checkout is off in production |
 | `XAI_API_KEY` | optional | Grok search; without it search uses keywords |
-| `RESEND_API_KEY` | optional | sends emails (licence PDF to buyers, email confirmation, password reset, "song approved", sale and payout notices) through [Resend](https://resend.com). Without it emails are only written to the server log |
+| `SMTP_PASS` | recommended | Google **app password** of the Kliva Gmail (`musickliva@gmail.com`, change with the Actions variable `SMTP_USER`). Sends all emails (email confirmation, password reset, licence PDFs, sale and payout notices) through Gmail, no domain needed. Make it at https://myaccount.google.com/apppasswords (needs 2-Step Verification). Gmail allows about 500 emails a day |
+| `RESEND_API_KEY` | optional, alternative | sends emails (licence PDF to buyers, email confirmation, password reset, "song approved", sale and payout notices) through [Resend](https://resend.com). Without it emails are only written to the server log |
 | `BACKUP_PASSPHRASE` | optional | encrypts the nightly backup; without it `ADMIN_TOKEN` is used |
 | `EMAIL_FROM` | with Resend (Actions **variable**) | sender, e.g. `Kliva <hello@yourdomain>`; the domain must be verified in Resend |
 

@@ -97,9 +97,10 @@ export function mountPortal(app, db, deps = {}, upload) {
     claimByEmail(db, getUser(db, userId));
     res.redirect(303, req.user?.id === userId ? "/dashboard?verified=1" : "/login?next=/dashboard");
   });
-  app.post("/verify-email/resend", requireUser, (req, res) => {
-    if (!req.user.email_verified_at) sendVerify(req.user);
-    res.redirect(303, "/dashboard?sent=1");
+  app.post("/verify-email/resend", requireUser, async (req, res) => {
+    if (req.user.email_verified_at) return res.redirect(303, "/dashboard");
+    const r = await sendVerify(req.user);
+    res.redirect(303, r?.sent ? "/dashboard?sent=1" : "/dashboard?sent=0");
   });
 
   app.get("/forgot", (req, res) => res.send(shell(req, "Reset password", `<h1>Reset your password</h1>
@@ -137,7 +138,11 @@ export function mountPortal(app, db, deps = {}, upload) {
       WHERE o.user_id = ? AND o.status IN ('paid','pending','refunded') AND (o.kind = 'fixed' OR l.id IS NOT NULL) ORDER BY o.created_at DESC`).all(u.id);
 
     const banner = req.query.verified ? `<p class="notice">Email confirmed. Anything you bought or uploaded with ${esc(u.email)} is now in your dashboard.</p>`
-      : !u.email_verified_at ? `<div class="notice">Please confirm your email: we sent a link to <b>${esc(u.email)}</b>. ${req.query.sent ? "Sent again." : `<form method="post" action="/verify-email/resend"><button>Send it again</button></form>`}</div>` : "";
+      : !u.email_verified_at ? (!emailEnabled()
+        ? `<div class="notice">Please confirm your email (<b>${esc(u.email)}</b>). Email sending isn't switched on yet, so the link can't reach you. We'll send it as soon as it is.</div>`
+        : req.query.sent === "0"
+        ? `<div class="notice err">We couldn't send the link to <b>${esc(u.email)}</b> just now. Try again in a minute. <form method="post" action="/verify-email/resend"><button>Send it again</button></form></div>`
+        : `<div class="notice">Please confirm your email: we sent a link to <b>${esc(u.email)}</b>. ${req.query.sent ? "Sent again. Check your spam folder too." : `<form method="post" action="/verify-email/resend"><button>Send it again</button></form>`}</div>`) : "";
 
     const licences = `<h2>Your licences</h2>${orders.length ? `<div class="card"><table><tr><th>Song</th><th>Plan</th><th>Date</th><th></th></tr>
       ${orders.map((o) => `<tr><td>“${esc(o.title)}”<br><span class="mut">${esc(o.artist)}${o.project ? ` · ${esc(o.project)}` : ""}</span></td>
