@@ -79,7 +79,7 @@ test("funnel counts one visitor from page view to paid", async () => {
   await beacon("page_view", `/songs/${id}`);
   await beacon("preview_play", `/songs/${id}`, { id });
   await beacon("paid", "/fake"); // not a client event: ignored
-  await fetch(`${base}/catalog?brief=${encodeURIComponent("zzzqqq nothing")}`, { headers: h });
+  await fetch(`${base}/catalog?q=zzzqqq`, { headers: h });
   await fetch(`${base}/checkout/${id}`, { headers: h });
   const r = await fetch(`${base}/checkout/${id}`, { method: "POST", headers: { ...UA, Cookie: cookie }, body: new URLSearchParams({ tier: "creator", name: "A", email: "a@x.co", agree: "1" }), redirect: "manual" });
   const payUrl = r.headers.get("location");
@@ -96,6 +96,7 @@ test("funnel counts one visitor from page view to paid", async () => {
   assert.equal(rep.revenue.idr, 149000);
   assert.equal(rep.sources[0].src, "instagram");
   assert.equal(rep.sources[0].buyers, 1);
+  assert.ok(rep.empty.some((x) => x.q === "zzzqqq"), "empty searches come from the shared searches table");
 
   const page = await (await fetch(`${base}/admin/analytics?token=${TOKEN}`)).text();
   assert.match(page, /Where people stop before paying/);

@@ -17,11 +17,12 @@ import { page, notFound, esc, idr } from "./views.mjs";
 import { mountCustom } from "./custom.mjs";
 import { mountLegal } from "./legal.mjs";
 import { mountSeo, decorateLanding, NOINDEX, OG_IMAGE } from "./seo.mjs";
-import { initAnalytics, visitorMiddleware, clientEventHandler, track, trackForOrder } from "./analytics.mjs";
+import { initAnalytics, clientEventHandler, track, trackForOrder } from "./analytics.mjs";
 import { initMonitoring, reportError, clientErrorHandler } from "./monitoring.mjs";
 import { mountOps } from "./ops.mjs";
 import { CLIENT_JS } from "./client-script.mjs";
 import { readFileSync } from "node:fs";
+import { mountStats, visitorId, logSearch } from "./stats.mjs";
 import { mountTrust, onLicenceIssued, orderTrustLinks, normalizeChannel } from "./trust.mjs";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -39,7 +40,7 @@ export function createApp(db, deps = {}) {
   initAnalytics(db);
   app.use(express.json({ limit: "100kb" }));
   app.use(express.urlencoded({ extended: false, limit: "100kb" }));
-  app.use(visitorMiddleware());
+  app.use(visitorId); // anonymous id so stats count each person once per day; also the funnel analytics visitor
   app.use((req, res, next) => { if (NOINDEX.test(req.path)) res.set("X-Robots-Tag", "noindex"); next(); });
   app.get("/k.js", (_req, res) => res.type("application/javascript").set("Cache-Control", "public, max-age=3600").send(CLIENT_JS));
   app.get(OG_IMAGE, (_req, res) => res.sendFile(path.resolve(path.dirname(config.websiteFile), "og.png"), { maxAge: "7d" }));
@@ -49,6 +50,7 @@ export function createApp(db, deps = {}) {
   app.use("/media", express.static(uploadDir, { fallthrough: false, maxAge: "1d", setHeaders: (r) => r.set("X-Content-Type-Options", "nosniff") }));
   mountPortal(app, db, deps, upload);
   mountMusic(app, db, deps); // accounts, dashboard, catalog (sets req.user)
+  mountStats(app, db, { artistForUser }); // creator stats + demand insights
   mountAgreement(app);
   const custom = mountCustom(app, db, deps); // chat + custom requests (/requests)
   app.locals.custom = custom;
@@ -71,7 +73,7 @@ export function createApp(db, deps = {}) {
     const brief = clean(req.body?.brief, 500);
     if (!brief) return res.status(400).json({ error: "Describe what you need music for." });
     const r = await search(brief, liveSongs(db), deps);
-    track(db, req, "search", { props: { q: brief, results: r.results?.length ?? 0, engine: r.engine } });
+    logSearch(db, req, { source: "brief", query: brief, results: r.results });
     res.json(r);
   });
   app.get("/licence-public-key.pem", (_req, res) => res.type("text/plain").send(signingKeys().publicPem));

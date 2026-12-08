@@ -1,10 +1,8 @@
 // First-party product analytics: where do visitors drop off before paying?
 // No third-party script, no IP addresses stored. Each browser gets a random "kv_vid" cookie id so the
 // funnel can count people, not page loads. Browser events come from /k.js; the steps that matter
-// for money (search, checkout, order, paid) are recorded on the server so ad blockers can't hide them.
-import { randomBytes } from "node:crypto";
-
-const COOKIE = "kv_vid"; // same cookie as the creator stats (stats.mjs), so one visitor = one id
+// for money (checkout, order, paid) are recorded on the server so ad blockers can't hide them.
+// Searches come from the searches table that creator stats (stats.mjs) already keeps.
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|curl|wget|python|go-http|node-fetch|undici|uptime|monitor/i;
 const CLIENT_EVENTS = new Set(["page_view", "preview_play", "cta_click", "waitlist_submit"]);
 
@@ -21,28 +19,8 @@ export function initAnalytics(db) {
   db.prepare("DELETE FROM events WHERE at < datetime('now', '-365 days')").run();
 }
 
-const readCookie = (req, name) => {
-  for (const part of String(req.headers.cookie || "").split(";")) {
-    const i = part.indexOf("=");
-    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
-  }
-  return "";
-};
-export const isBot = (req) => !req.headers["user-agent"] || BOT.test(req.headers["user-agent"]);
-
-// Middleware: give every browser a visitor id (req.visitor). One year, first-party, not readable by JS.
-export const visitorMiddleware = () => (req, res, next) => {
-  if (req.visitor) return next(); // already set by another middleware reading the same cookie
-  let v = readCookie(req, COOKIE);
-  if (!/^[A-Za-z0-9_-]{8,32}$/.test(v)) {
-    v = randomBytes(12).toString("base64url");
-    if (req.method === "GET" && !isBot(req)) {
-      res.cookie(COOKIE, v, { httpOnly: true, sameSite: "lax", secure: req.secure || req.headers["x-forwarded-proto"] === "https", maxAge: 365 * 864e5, path: "/" });
-    }
-  }
-  req.visitor = v;
-  next();
-};
+export const isBot = (req) => req.isBot || !req.headers["user-agent"] || BOT.test(req.headers["user-agent"]);
+// The visitor id (req.visitor, "kv_vid" cookie) comes from visitorId in stats.mjs, shared with creator stats.
 
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return null; } };
 const cut = (v, n = 120) => (v == null || v === "" ? null : String(v).slice(0, n));
@@ -78,22 +56,24 @@ export const clientEventHandler = (db) => (req, res) => {
   res.status(204).end();
 };
 
-// The funnel, in order. Each step counts unique visitors in the window who did it.
+// The funnel, in order. Each step is the set of visitors who did it in the window (? = window).
+const ev = (where) => `SELECT visitor FROM events WHERE at >= datetime('now', ?) AND visitor IS NOT NULL AND (${where})`;
 export const FUNNEL = [
-  ["Visited Kliva", "name = 'page_view'"],
-  ["Browsed or searched songs", "(name = 'page_view' AND (path = '/catalog' OR path LIKE '/songs/%' OR path LIKE '/artists/%')) OR name = 'search'"],
-  ["Opened a song page", "name = 'page_view' AND path LIKE '/songs/%'"],
-  ["Opened checkout", "name = 'checkout_view'"],
-  ["Started payment", "name = 'order_created'"],
-  ["Paid", "name = 'paid'"],
+  ["Visited Kliva", ev("name = 'page_view'")],
+  ["Browsed or searched songs", `${ev("name = 'page_view' AND (path = '/catalog' OR path LIKE '/songs/%' OR path LIKE '/artists/%')")}
+    UNION SELECT visitor FROM searches WHERE created_at >= datetime('now', ?)`],
+  ["Opened a song page", ev("name = 'page_view' AND path LIKE '/songs/%'")],
+  ["Opened checkout", ev("name = 'checkout_view'")],
+  ["Started payment", ev("name = 'order_created'")],
+  ["Paid", ev("name = 'paid'")],
 ];
 
 export function report(db, days = 30) {
   const since = `-${Math.max(1, Math.min(365, Number(days) || 30))} days`;
   const one = (sql, ...a) => db.prepare(sql).get(since, ...a);
   const all = (sql, ...a) => db.prepare(sql).all(since, ...a);
-  const funnel = FUNNEL.map(([label, where]) => ({ label,
-    visitors: one(`SELECT COUNT(DISTINCT visitor) n FROM events WHERE at >= datetime('now', ?) AND visitor IS NOT NULL AND (${where})`).n }));
+  const funnel = FUNNEL.map(([label, sql]) => ({ label,
+    visitors: db.prepare(`SELECT COUNT(DISTINCT visitor) n FROM (${sql})`).get(...Array((sql.match(/\?/g) || []).length).fill(since)).n }));
   // Not a funnel step (songs without audio can't be previewed), shown next to it instead.
   const previewers = one(`SELECT COUNT(DISTINCT visitor) n FROM events WHERE name = 'preview_play' AND at >= datetime('now', ?)`).n;
   const revenue = one(`SELECT COUNT(*) n, COALESCE(SUM(json_extract(props, '$.amount')), 0) idr FROM events WHERE name = 'paid' AND at >= datetime('now', ?)`);
@@ -102,10 +82,10 @@ export function report(db, days = 30) {
     SELECT COALESCE(e.utm_source, e.referrer, 'direct') src, COUNT(*) visitors,
       SUM(EXISTS (SELECT 1 FROM events p WHERE p.visitor = e.visitor AND p.name = 'paid')) buyers
     FROM firsts f JOIN events e ON e.id = f.id GROUP BY src ORDER BY visitors DESC LIMIT 12`);
-  const searches = all(`SELECT lower(json_extract(props, '$.q')) q, COUNT(*) n, MIN(json_extract(props, '$.results')) min_results
-    FROM events WHERE name = 'search' AND at >= datetime('now', ?) AND json_extract(props, '$.q') IS NOT NULL GROUP BY 1 ORDER BY n DESC LIMIT 15`);
-  const empty = all(`SELECT lower(json_extract(props, '$.q')) q, COUNT(*) n FROM events
-    WHERE name = 'search' AND at >= datetime('now', ?) AND json_extract(props, '$.results') = 0 GROUP BY 1 ORDER BY n DESC LIMIT 15`);
+  const searches = all(`SELECT lower(query) q, COUNT(*) n, MIN(results) min_results
+    FROM searches WHERE created_at >= datetime('now', ?) AND query IS NOT NULL AND query != '' GROUP BY 1 ORDER BY n DESC LIMIT 15`);
+  const empty = all(`SELECT lower(query) q, COUNT(*) n FROM searches
+    WHERE created_at >= datetime('now', ?) AND results = 0 AND query IS NOT NULL AND query != '' GROUP BY 1 ORDER BY n DESC LIMIT 15`);
   const songs = all(`SELECT e.path, s.title, COUNT(DISTINCT e.visitor) viewers,
       (SELECT COUNT(DISTINCT c.visitor) FROM events c WHERE c.name = 'checkout_view' AND c.ref_id = substr(e.path, 8) AND c.at >= datetime('now', ?1)) checkouts
     FROM events e LEFT JOIN songs s ON s.id = substr(e.path, 8)
