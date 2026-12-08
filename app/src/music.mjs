@@ -7,6 +7,7 @@ import { page, notFound, esc, idr } from "./views.mjs";
 import { search } from "./search.mjs";
 import { isAdmin } from "./auth.mjs";
 import { heartBtn, HEART_CSS, HEART_JS, COL_CSS, similarSongs, addToCollection } from "./favorites.mjs";
+import { recordEvent, logSearch } from "./stats.mjs";
 import { songRequestCard } from "./custom.mjs";
 import { reviewsSection, ratingSummary, ratingLine } from "./trust.mjs";
 
@@ -26,7 +27,7 @@ export const avatar = (a, size = 32) => a.photo
 export const badge = (on) => on ? `<span class="vbadge" title="Verified artist: Kliva checked who owns the rights"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 1l2.6 2.2 3.4-.4.9 3.3 3 1.6-1.2 3.2 1.2 3.2-3 1.6-.9 3.3-3.4-.4L12 23l-2.6-2.2-3.4.4-.9-3.3-3-1.6 1.2-3.2L2.1 9.9l3-1.6.9-3.3 3.4.4z"/><path fill="#060609" d="M10.6 15.6l-3.2-3.2 1.4-1.4 1.8 1.8 4.6-4.6 1.4 1.4z"/></svg><span class="sr">Verified</span></span>` : "";
 const artistLink = (s) => `<a class="alink" href="/artists/${esc(s.artistId)}">${esc(s.artist)}</a>${badge(s.verified)}`;
 const playBtn = (s, cls = "") => s.preview
-  ? `<button class="play ${cls}" type="button" data-src="${esc(s.preview)}" data-title="${esc(s.title)}" data-artist="${esc(s.artist)}" data-cover="${esc(s.cover || "")}" data-h="${hue(s.id)}" aria-label="Play ${esc(s.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>`
+  ? `<button class="play ${cls}" type="button" data-id="${esc(s.id)}" data-src="${esc(s.preview)}" data-title="${esc(s.title)}" data-artist="${esc(s.artist)}" data-cover="${esc(s.cover || "")}" data-h="${hue(s.id)}" aria-label="Play ${esc(s.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>`
   : `<span class="play off ${cls}" title="Preview coming soon" aria-label="No preview yet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>`;
 const meta = (s) => [s.genre, s.mood, s.bpm && `${s.bpm} BPM`].filter(Boolean).map(esc).join(" · ");
 
@@ -94,7 +95,9 @@ document.addEventListener("click",e=>{const b=e.target.closest(".play[data-src]"
  document.getElementById("mpt").textContent=b.dataset.title;document.getElementById("mpa").textContent=b.dataset.artist;
  document.getElementById("mpc").innerHTML=b.dataset.cover?'<img class="cover" width="44" height="44" alt="" src="'+b.dataset.cover.replace(/"/g,"")+'">':'<span class="cover gen" style="--h:'+(+b.dataset.h)+'deg;width:44px;height:44px"></span>';mp.classList.add("show")});
 mb.addEventListener("click",()=>A.paused?A.play():A.pause());["play","pause","ended"].forEach(t=>A.addEventListener(t,sync));
-A.addEventListener("timeupdate",()=>{document.getElementById("mpp").value=A.duration?A.currentTime/A.duration:0})}</script>`;
+const sent=new Set();let curId="";document.addEventListener("click",e=>{const b=e.target.closest(".play[data-src]");if(b)curId=b.dataset.id||""},true);
+A.addEventListener("timeupdate",()=>{document.getElementById("mpp").value=A.duration?A.currentTime/A.duration:0;
+ if(curId&&A.currentTime>=5&&!sent.has(curId)){sent.add(curId);const body=JSON.stringify({song:curId,kind:"play"});navigator.sendBeacon?navigator.sendBeacon("/api/events",new Blob([body],{type:"application/json"})):fetch("/api/events",{method:"POST",headers:{"Content-Type":"application/json"},body,keepalive:true})}})}</script>`;
 
 // A page with the music styles and the bottom player.
 const mpage = (title, body, opts) => page(title, `<style>${MUSIC_CSS}${HEART_CSS}${COL_CSS}</style>${body}${PLAYER}${HEART_JS}`, opts);
@@ -109,11 +112,13 @@ export function mountMusic(app, db, deps = {}) {
       const r = await search(brief, all, deps);
       const byId = new Map(all.map((s) => [s.id, s]));
       songs = r.results.map((x) => byId.get(x.id) && { ...byId.get(x.id), match: x.match, reason: x.reason }).filter(Boolean);
+      logSearch(db, req, { source: "brief", query: brief, results: r.results });
       lead = `<p class="mut">Best fits for “${esc(brief)}” · ${r.engine === "grok" ? "AI search" : "keyword search"} · <a href="/catalog">see all songs</a></p>`;
     } else {
       if (genre) songs = songs.filter((s) => s.genre === genre);
       if (mood) songs = songs.filter((s) => s.mood === mood);
       if (q) songs = songs.filter((s) => [s.title, s.artist, s.genre, s.mood, s.composer, s.producer, s.performer, ...s.tags].join(" ").toLowerCase().includes(q));
+      logSearch(db, req, { source: "filter", query: q, genre, mood, results: songs });
     }
     const sel = (name, list, cur) => `<select name="${name}"><option value="">Any ${name}</option>${list.map((x) => `<option ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
     const artists = db.prepare(`SELECT a.id, a.name, a.photo_file, a.verified, COUNT(s.id) n FROM artists a JOIN songs s ON s.artist_id = a.id AND s.status = 'live'
@@ -132,6 +137,7 @@ export function mountMusic(app, db, deps = {}) {
   app.get("/songs/:id", (req, res) => {
     const s = getSong(db, req.params.id);
     if (!s || s.status !== "live") return res.status(404).send(notFound("Song"));
+    recordEvent(db, req, s.id, "view");
     const more = artistSongs(db, s.artistId).filter((x) => x.id !== s.id).slice(0, 5);
     const sold = db.prepare("SELECT COUNT(*) n FROM orders WHERE song_id = ? AND status = 'paid'").get(s.id).n;
     const similar = similarSongs(db, s, 4);
