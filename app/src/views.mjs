@@ -117,6 +117,12 @@ footer.site a{color:var(--dim)}footer.site .legal a{margin-left:16px}footer.site
 @media(max-width:860px){.chatwrap .side .steps{display:none}}
 @media(max-width:430px){nav.top .nl{gap:11px;font-size:13.5px}nav.top .brand svg{width:62px}nav.top .in{padding-left:14px;gap:8px}}
 a.stat{color:var(--fg);text-decoration:none}a.stat:hover{border-color:var(--lilac)}
+/* buyer trust: stars, reviews, order links (src/trust.mjs) */.stars{display:inline-block;letter-spacing:2px;line-height:1;background:linear-gradient(90deg,var(--butter) var(--s),rgba(255,255,255,.18) var(--s));-webkit-background-clip:text;background-clip:text;color:transparent;vertical-align:-1px}
+.rate{border:0;padding:0;margin:12px 0 0;display:inline-flex;flex-direction:row-reverse;gap:4px}.rate input{position:absolute;opacity:0;width:1px;height:1px}
+.rate label{margin:0;font-size:32px;line-height:1;color:rgba(255,255,255,.2);cursor:pointer;transition:color .15s,transform .15s}.rate label:hover{transform:scale(1.12)}
+.rate input:checked~label,.rate label:hover,.rate label:hover~label{color:var(--butter)}.rate input:focus-visible+label{outline:2px solid var(--cyan);outline-offset:2px;border-radius:6px}
+.review .reply{margin-top:12px;padding:10px 14px;border-left:2px solid var(--lilac);background:rgba(182,156,255,.07);border-radius:0 12px 12px 0;font-size:14.5px}
+.trustbar{display:flex;flex-wrap:wrap;gap:8px 22px;padding:16px 22px;font-size:14.5px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;
 

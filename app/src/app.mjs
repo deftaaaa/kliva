@@ -16,6 +16,7 @@ import { issueLicence, checkLicence, licencePdf, signingKeys } from "./licence.m
 import { page, notFound, esc, idr } from "./views.mjs";
 import { mountCustom } from "./custom.mjs";
 import { mountLegal } from "./legal.mjs";
+import { mountTrust, onLicenceIssued, orderTrustLinks, normalizeChannel } from "./trust.mjs";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
@@ -35,6 +36,7 @@ export function createApp(db, deps = {}) {
   mountAgreement(app);
   const custom = mountCustom(app, db, deps); // chat + custom requests (/requests)
   app.locals.custom = custom;
+  mountTrust(app, db, deps); // reviews, help + refunds, invoices, YouTube allowlist
 
   // ---------- website + API ----------
   app.get("/", (_req, res) => existsSync(config.websiteFile) ? res.sendFile(config.websiteFile) : res.redirect("/artist"));
@@ -68,6 +70,9 @@ export function createApp(db, deps = {}) {
       <label>Produced by<input name="producer" maxlength="120" value="${esc(v.producer)}"></label>
       <label>Release year<input name="release_year" type="number" min="1950" max="2100" value="${esc(v.release_year)}"></label>
       <label>About this song (optional)<textarea name="description" maxlength="500" rows="3" placeholder="The story, the vibe, what it works well for">${esc(v.description)}</textarea></label>
+      <label>Is this song registered with YouTube Content ID (for example through your distributor)?<select name="content_id"><option value="0">No / not sure</option><option value="1" ${v.content_id === "1" ? "selected" : ""}>Yes</option></select></label>
+      <label>If yes, which distributor? (optional)<input name="cid_provider" maxlength="60" placeholder="DistroKid, CD Baby, TuneCore…" value="${esc(v.cid_provider)}"></label>
+      <p class="mut" style="font-size:13px;margin:4px 0 0">Buyers pay to use your song without claims. If it's in Content ID you'll allowlist their channels from your dashboard.</p>
       <label class="chk"><input type="checkbox" name="owns_composition" value="1" required> I own or control the composition (songwriting) rights.</label>
       <label class="chk"><input type="checkbox" name="owns_master" value="1" required> I own or control the master recording rights.</label>
       <label class="chk"><input type="checkbox" name="agree" value="1" required> I let Kliva license this song non-exclusively on my behalf.</label>
@@ -80,7 +85,7 @@ export function createApp(db, deps = {}) {
     const b = req.body;
     req.file = req.files?.audio?.[0]; const coverFile = req.files?.cover?.[0];
     const v = { performer: clean(b.performer, 120), composer: clean(b.composer, 160), producer: clean(b.producer, 120), release_year: clean(b.release_year, 4), description: clean(b.description, 500),
-      artist: clean(b.artist, 100), email: req.user.email, title: clean(b.title, 120), genre: clean(b.genre, 40), mood: clean(b.mood, 40), bpm: clean(b.bpm, 3), tags: clean(b.tags, 300) };
+      artist: clean(b.artist, 100), email: req.user.email, title: clean(b.title, 120), genre: clean(b.genre, 40), mood: clean(b.mood, 40), bpm: clean(b.bpm, 3), tags: clean(b.tags, 300), content_id: b.content_id === "1" ? "1" : "0", cid_provider: clean(b.cid_provider, 60) };
     const err = !v.artist || !v.title ? "Artist name and song title are required."
       : !EMAIL.test(v.email) ? "Please enter a valid email."
       : !req.file ? "Please attach an MP3 or WAV file."
@@ -97,9 +102,9 @@ export function createApp(db, deps = {}) {
     const tags = v.tags.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 12);
     const bpm = Number(v.bpm) >= 30 && Number(v.bpm) <= 250 ? Math.round(Number(v.bpm)) : null;
     const year = Number(v.release_year) >= 1950 && Number(v.release_year) <= 2100 ? Number(v.release_year) : null;
-    db.prepare(`INSERT INTO songs (id, artist_id, title, genre, mood, bpm, tags, audio_file, owns_composition, owns_master, status, cover_file, performer, composer, producer, release_year, description)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'pending', ?, ?, ?, ?, ?, ?)`).run(id, artist.id, v.title, v.genre || null, v.mood || null, bpm, JSON.stringify(tags), req.file.filename,
-      coverFile?.filename || null, v.performer || v.artist, v.composer || v.artist, v.producer || null, year, v.description || null);
+    db.prepare(`INSERT INTO songs (id, artist_id, title, genre, mood, bpm, tags, audio_file, owns_composition, owns_master, status, cover_file, performer, composer, producer, release_year, description, content_id, cid_provider)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, artist.id, v.title, v.genre || null, v.mood || null, bpm, JSON.stringify(tags), req.file.filename,
+      coverFile?.filename || null, v.performer || v.artist, v.composer || v.artist, v.producer || null, year, v.description || null, Number(v.content_id), v.content_id === "1" ? v.cid_provider || null : null);
     res.status(201).send(shell(req, "Thanks", `<h1>Thanks, “${esc(v.title)}” is in review.</h1>
       <p class="mut">We'll email ${esc(v.email)} when it goes live in search. Reference: <code>${id}</code></p>
       <a class="btn" href="/dashboard">Go to your dashboard</a> <a class="btn ghost" href="/artist">Add another song</a>`));
@@ -118,6 +123,8 @@ export function createApp(db, deps = {}) {
       <label>Email (we send the licence here)<input name="email" type="email" required value="${esc(v.email)}"></label>
       <label>Company or brand (optional, shown on the licence)<input name="company" maxlength="120" value="${esc(v.company)}"></label>
       <label>Project (optional)<input name="project" maxlength="200" placeholder="e.g. Ramadan TikTok campaign" value="${esc(v.project)}"></label>
+      <label>YouTube channel to allowlist (optional)<input name="channel" maxlength="200" placeholder="https://www.youtube.com/@yourbrand" value="${esc(v.channel)}"></label>
+      <p class="mut" style="font-size:13px;margin:4px 0 0">So your video isn't hit by a Content ID claim. You can add more channels after paying.</p>
       <label class="chk"><input type="checkbox" name="agree" value="1" required ${v.agree ? "checked" : ""}> I agree to the <a href="${AGREEMENT_PATH}" target="_blank">Kliva Licence Agreement v${AGREEMENT_VERSION}</a> (Perjanjian Lisensi), the <a href="/syarat" target="_blank">Terms</a> and the <a href="/refund" target="_blank">Refund policy</a>.</label>
       <p class="mut" style="font-size:13px">Prices in IDR. The agreement is in Indonesian; the Indonesian text is the binding one.</p>
       <button class="btn" type="submit">Continue to payment</button>
@@ -126,20 +133,23 @@ export function createApp(db, deps = {}) {
   app.get("/checkout/:songId", (req, res) => {
     const song = getSong(db, req.params.songId);
     if (!song || song.status !== "live") return res.status(404).send(notFound("Song"));
-    res.send(checkoutForm(song, "", req.user ? { name: req.user.name, email: req.user.email, tier: TIERS[req.query.tier] ? req.query.tier : "" } : { tier: TIERS[req.query.tier] ? req.query.tier : "" }));
+    const bill = req.user ? (() => { try { return JSON.parse(db.prepare("SELECT billing FROM users WHERE id = ?").get(req.user.id)?.billing || "{}"); } catch { return {}; } })() : {};
+    res.send(checkoutForm(song, "", req.user ? { name: req.user.name, email: req.user.email, company: bill.company, channel: bill.channel, tier: TIERS[req.query.tier] ? req.query.tier : "" } : { tier: TIERS[req.query.tier] ? req.query.tier : "" }));
   });
   app.post("/checkout/:songId", async (req, res) => {
     const song = getSong(db, req.params.songId);
     if (!song || song.status !== "live") return res.status(404).send(notFound("Song"));
-    const v = { tier: clean(req.body.tier, 20), name: clean(req.body.name, 100), email: clean(req.body.email, 200).toLowerCase(), company: clean(req.body.company, 120), project: clean(req.body.project, 200) };
+    const v = { tier: clean(req.body.tier, 20), name: clean(req.body.name, 100), email: clean(req.body.email, 200).toLowerCase(), company: clean(req.body.company, 120), project: clean(req.body.project, 200), channel: clean(req.body.channel, 200) };
     const tier = TIERS[v.tier];
+    const channel = v.channel ? normalizeChannel(v.channel) : null;
     v.agree = req.body.agree === "1";
-    const err = !tier ? "Pick a plan." : !v.name ? "Your name is required." : !EMAIL.test(v.email) ? "Please enter a valid email." : !v.agree ? "Please agree to the licence agreement." : "";
+    const err = !tier ? "Pick a plan." : !v.name ? "Your name is required." : !EMAIL.test(v.email) ? "Please enter a valid email." : !v.agree ? "Please agree to the licence agreement."
+      : v.channel && !channel ? "Paste a YouTube channel link like https://www.youtube.com/@name, or leave it empty." : "";
     if (err) return res.status(400).send(checkoutForm(song, err, v));
     const order = { id: newId("ord"), amount_idr: tier.priceIdr, buyer_name: v.name, buyer_email: v.email };
-    db.prepare(`INSERT INTO orders (id, song_id, tier, amount_idr, artist_share_idr, buyer_name, buyer_email, buyer_company, project, provider, user_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(order.id, song.id, v.tier, tier.priceIdr, Math.floor(tier.priceIdr * Math.round(config.artistShare * 100) / 100),
-      v.name, v.email, v.company || null, v.project || null, providerName(), req.user?.id || null);
+    db.prepare(`INSERT INTO orders (id, song_id, tier, amount_idr, artist_share_idr, buyer_name, buyer_email, buyer_company, project, provider, user_id, yt_channel)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(order.id, song.id, v.tier, tier.priceIdr, Math.floor(tier.priceIdr * Math.round(config.artistShare * 100) / 100),
+      v.name, v.email, v.company || null, v.project || null, providerName(), req.user?.id || null, channel);
     try {
       const { redirectUrl, ref } = await createPayment(order, song, deps);
       if (ref) db.prepare("UPDATE orders SET provider_ref = ? WHERE id = ?").run(ref, order.id);
@@ -156,6 +166,7 @@ export function createApp(db, deps = {}) {
     // Custom orders: the money is held and the licence waits for the buyer to accept the delivery.
     if (db.prepare("SELECT kind FROM orders WHERE id = ?").get(orderId)?.kind === "custom") { if (changes) custom.onPaid(orderId); return null; }
     const lic = issueLicence(db, orderId);
+    if (changes) onLicenceIssued(db, orderId, deps);
     if (changes) notifyPaid(orderId, lic).catch((e) => console.error("paid emails failed:", e.message));
     return lic;
   };
@@ -190,6 +201,7 @@ export function createApp(db, deps = {}) {
     if (!o) return res.status(404).json({ error: "unknown order" });
     if (Math.round(Number(n.gross_amount)) !== o.amount_idr) return res.status(400).json({ error: "amount mismatch" });
     const status = midtransStatus(n);
+    if (n.payment_type) db.prepare("UPDATE orders SET payment_type = ? WHERE id = ?").run(clean(n.payment_type, 30), o.id);
     if (status === "paid") markPaid(o.id);
     else if (status !== "pending" && o.status === "pending") db.prepare("UPDATE orders SET status = ? WHERE id = ?").run(status, o.id);
     res.json({ ok: true });
@@ -200,10 +212,13 @@ export function createApp(db, deps = {}) {
     if (!o) return res.status(404).send(notFound("Order"));
     if (o.kind === "custom" && o.status !== "pending") return res.redirect(303, `/requests/${o.request_id}`);
     const lic = db.prepare("SELECT id FROM licences WHERE order_id = ?").get(o.id);
-    const body = lic
+    const body = o.status === "refunded"
+      ? `<h1>Refunded</h1><p>“${esc(o.title)}”, ${idr(o.refunded_idr)} ${o.refund_status === "sent" ? "was sent back" : "is on its way back"} to you. The licence is cancelled.</p><p><a href="/order/${esc(o.id)}/help">Details</a> · <a href="/order/${esc(o.id)}/invoice">Invoice</a></p>`
+      : lic
       ? `<h1 class="ok">Paid. Your licence is ready.</h1><p>“${esc(o.title)}”, ${esc(TIERS[o.tier]?.name)} plan, ${idr(o.amount_idr)}.</p>
          <a class="btn" href="/licences/${lic.id}.pdf">Download licence (PDF)</a> <a class="btn ghost" href="/verify/${lic.id}">Verify page</a>
          <p class="mut">Licence ID <code>${lic.id}</code>. We also emailed it to ${esc(o.buyer_email)}. Keep this page's link: it's your receipt.</p>
+         ${orderTrustLinks(o)}
          ${req.user ? `<p><a href="/dashboard">See all your licences</a></p>` : `<p class="mut"><a href="/signup?next=/dashboard">Create an account</a> with ${esc(o.buyer_email)} to keep all your licences in one place.</p>`}`
       : o.status === "pending"
         ? `<h1>Waiting for payment…</h1><p class="mut">This page refreshes by itself. If you already paid, it can take a minute.</p><script>setTimeout(()=>location.reload(),4000)</script>`
@@ -230,6 +245,7 @@ export function createApp(db, deps = {}) {
     const r = checkLicence(getLic(req.params.id));
     if (!r.found) return res.status(404).send(page("Not found", `<h1 class="bad">No licence with this ID</h1><p class="mut">Check the ID on the PDF, or the licence may be fake.</p>`));
     const L = r.licence;
+    const channels = r.valid ? db.prepare("SELECT channel_url FROM whitelists WHERE order_id = ? AND status IN ('requested','done','not_needed') ORDER BY created_at").all(L.order_id) : [];
     res.send(page(`Licence ${L.licence_id}`, `
       <h1 class="${r.valid ? "ok" : "bad"}">${r.valid ? "✓ Valid licence" : r.signatureOk ? "Licence " + esc(r.status) : "✗ Signature does not match"}</h1>
       <div class="card"><table>
@@ -240,6 +256,7 @@ export function createApp(db, deps = {}) {
         ${L.custom ? `<tr><th>Custom work</th><td>${esc(L.custom.description)}</td></tr>` : ""}
         <tr><th>Term</th><td>${esc(L.term)}</td></tr>
         <tr><th>Issued</th><td>${esc(L.issued_at.slice(0, 10))}</td></tr>
+        ${channels.length ? `<tr><th>YouTube channels</th><td>${channels.map((c) => `<a href="${esc(c.channel_url)}" rel="noopener nofollow" target="_blank">${esc(c.channel_url.replace("https://www.youtube.com/", ""))}</a>`).join("<br>")}</td></tr>` : ""}
       </table></div>
       <p class="mut" style="font-size:13px">Signed with Ed25519. Public key: <a href="/licence-public-key.pem">/licence-public-key.pem</a></p>`));
   });
@@ -251,7 +268,7 @@ export function createApp(db, deps = {}) {
     const orders = db.prepare("SELECT o.*, s.title FROM orders o JOIN songs s ON s.id = o.song_id ORDER BY o.created_at DESC LIMIT 50").all();
     const tok = esc(req.query.token);
     res.send(page("Admin", `<p class="mut" style="font-size:14px">Search: ${config.xaiKey ? `AI (Grok, ${esc(config.grokModel)})` : "keyword fallback. Add the GitHub secret XAI_API_KEY and redeploy to turn on AI search."} · Email: ${process.env.RESEND_API_KEY ? "on" : "off (RESEND_API_KEY)"}</p>
-      <p><a href="/admin/payouts?token=${tok}">Artist payouts →</a> · <a href="/admin/artists?token=${tok}">Verify artists →</a> · <a href="/admin/requests?token=${tok}">Custom requests and disputes →</a></p><h1>Songs waiting for review (${songs.length})</h1>
+      <p><a href="/admin/payouts?token=${tok}">Artist payouts →</a> · <a href="/admin/artists?token=${tok}">Verify artists →</a> · <a href="/admin/requests?token=${tok}">Custom requests and disputes →</a> · <a href="/admin/trust?token=${tok}">Help, refunds, claims, faktur →</a></p><h1>Songs waiting for review (${songs.length})</h1>
       ${songs.map((s) => `<div class="card"><b>${esc(s.title)}</b> · ${esc(s.artist)} &lt;${esc(s.email)}&gt;<br>
         ${s.cover_file ? `<img src="/media/${esc(s.cover_file)}" alt="" width="72" height="72" style="float:right;border-radius:10px;object-fit:cover">` : ""}
         <span class="mut">${esc(s.genre || "")} ${esc(s.mood || "")} ${s.bpm || ""} BPM · performed by ${esc(s.performer || "")} · written by ${esc(s.composer || "")}${s.producer ? ` · produced by ${esc(s.producer)}` : ""}</span> ${JSON.parse(s.tags).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}

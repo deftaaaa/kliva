@@ -115,7 +115,7 @@ export function refundPage() {
       <li>Anda salah memilih paket. Dalam kasus ini kami bisa membantu meng-upgrade paket dengan membayar selisih harga.</li></ul>
 
     <h2>Cara mengajukan</h2>
-    <ol><li>Kirim email ke ${mail()} dengan nomor pesanan (ord_…) atau ID lisensi (KLV-…), dan alasannya.</li>
+    <ol><li>Buka halaman pesanan Anda (link ada di email lisensi atau di Dashboard), pilih <b>Got a claim or a problem?</b>, lalu isi formulirnya. Bisa juga lewat email ke ${mail()} dengan nomor pesanan (ord_…) atau ID lisensi (KLV-…) dan alasannya.</li>
       <li>Kami menjawab dalam 2 x 24 jam hari kerja.</li>
       <li>Jika disetujui, dana dikembalikan lewat metode pembayaran asal melalui Midtrans, atau ke rekening Anda, dalam 7 sampai 14 hari kerja.</li>
       <li>Lisensi yang di-refund dibatalkan dan halaman verifikasinya akan menunjukkan status dibatalkan.</li></ol>`);

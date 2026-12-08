@@ -31,6 +31,7 @@ export const config = {
     whatsapp: env.CONTACT_WHATSAPP || "", // e.g. 62812xxxxxxx
     instagram: env.CONTACT_INSTAGRAM || "",
     x: env.CONTACT_X || "KlivaMusic",
+    npwp: env.BUSINESS_NPWP || "", // shown on invoices once set
   },
   artistShare: 0.7, // README: early partners get 70% for their first 12 months
 };
@@ -79,4 +80,18 @@ export const CUSTOM = {
   maxOpenForNewBuyer: 3, // open requests for a buyer who has never paid
   maxMessagesBeforeOffer: 20, // buyer messages allowed before the first offer
   types: { edit: "Cut to length", instrumental: "No vocals", lyrics: "New lyrics", jingle: "New jingle", exclusive: "Exclusive rights" },
+};
+
+// Buyer trust: reviews, refunds and problem reports, invoices, Content ID allowlisting. See src/trust.mjs.
+export const TRUST = {
+  refundDays: 7, // matches /refund: cancel within 7 days if the song was not used yet
+  reviewEditDays: 30, // buyers can change their review for this long
+  maxChannels: 3, // YouTube channels allowlisted per licence
+  whitelistHours: 48, // artist has this long to allowlist a channel or release a claim before Kliva steps in (GUESS)
+  // Tax. Kliva is not a PKP yet, so invoices carry no PPN and faktur pajak requests are only recorded.
+  // When TAX_PKP=true, prices are treated as including PPN 12% on DPP nilai lain 11/12 (PMK 131/2024),
+  // i.e. 11% of the selling price. Check with an accountant before turning it on.
+  pkp: env.TAX_PKP === "true",
+  ppnRate: 0.12,
+  dppFactor: 11 / 12,
 };

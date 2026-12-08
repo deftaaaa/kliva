@@ -110,6 +110,42 @@ export function openDb(file = path.join(config.dataDir, "kliva.db")) {
   for (const [c, t] of [["kind", "TEXT NOT NULL DEFAULT 'fixed'"], ["request_id", "TEXT"], ["offer_id", "TEXT"], ["released_at", "TEXT"], ["refunded_idr", "INTEGER NOT NULL DEFAULT 0"], ["refund_status", "TEXT"]]) addColumn("orders", c, t);
   // Artist settings for custom requests.
   for (const [c, t] of [["custom_enabled", "INTEGER NOT NULL DEFAULT 1"], ["custom_min_idr", "INTEGER NOT NULL DEFAULT 500000"], ["custom_types", "TEXT NOT NULL DEFAULT '[\"edit\",\"instrumental\",\"lyrics\",\"jingle\"]'"], ["custom_max_active", "INTEGER NOT NULL DEFAULT 3"], ["custom_away", "INTEGER NOT NULL DEFAULT 0"]]) addColumn("artists", c, t);
+  // Buyer trust (src/trust.mjs): reviews after custom work, problem reports and refunds on any order,
+  // invoices with billing details, and YouTube Content ID allowlisting per licence.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS reviews (
+      id TEXT PRIMARY KEY, request_id TEXT NOT NULL UNIQUE REFERENCES custom_requests(id), artist_id TEXT NOT NULL REFERENCES artists(id),
+      buyer_user_id TEXT NOT NULL REFERENCES users(id), rating INTEGER NOT NULL, body TEXT, reply TEXT, replied_at TEXT,
+      hidden INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS order_issues (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), kind TEXT NOT NULL, -- claim | not_issued | double_charge | cancel | other
+      details TEXT NOT NULL, link TEXT, platform TEXT,
+      status TEXT NOT NULL DEFAULT 'open', -- open | resolved | refunded | rejected
+      note TEXT, created_at TEXT NOT NULL, resolved_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS invoices (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL UNIQUE REFERENCES orders(id), period TEXT NOT NULL, seq INTEGER NOT NULL,
+      bill_name TEXT NOT NULL, bill_company TEXT, bill_npwp TEXT, bill_address TEXT, bill_email TEXT NOT NULL,
+      amount_idr INTEGER NOT NULL, dpp_idr INTEGER, ppn_idr INTEGER NOT NULL DEFAULT 0, pkp INTEGER NOT NULL DEFAULT 0,
+      faktur_status TEXT NOT NULL DEFAULT 'none', -- none | requested | issued
+      faktur_number TEXT, faktur_requested_at TEXT, faktur_issued_at TEXT, issued_at TEXT NOT NULL,
+      UNIQUE (period, seq)
+    );
+    CREATE TABLE IF NOT EXISTS whitelists (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), song_id TEXT NOT NULL REFERENCES songs(id),
+      channel_url TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'requested', -- requested | done | not_needed | rejected | removed
+      note TEXT, created_at TEXT NOT NULL, done_at TEXT, UNIQUE (order_id, channel_url)
+    );
+    CREATE INDEX IF NOT EXISTS idx_issues_order ON order_issues(order_id);
+    CREATE INDEX IF NOT EXISTS idx_wl_song ON whitelists(song_id, status);
+    CREATE INDEX IF NOT EXISTS idx_reviews_artist ON reviews(artist_id);
+  `);
+  addColumn("songs", "content_id", "INTEGER NOT NULL DEFAULT 0"); // registered with YouTube Content ID (usually through a distributor)
+  addColumn("songs", "cid_provider", "TEXT");
+  addColumn("orders", "payment_type", "TEXT"); // from Midtrans: qris, gopay, bank_transfer, credit_card, ...
+  addColumn("orders", "yt_channel", "TEXT"); // channel to allowlist, given at checkout
+  addColumn("users", "billing", "TEXT NOT NULL DEFAULT '{}'"); // invoice details: company, npwp, address, email, channel
   db.exec("CREATE INDEX IF NOT EXISTS idx_artists_user ON artists(user_id); CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);");
   return db;
 }

@@ -7,6 +7,7 @@ import { page, notFound, esc, idr } from "./views.mjs";
 import { search } from "./search.mjs";
 import { isAdmin } from "./auth.mjs";
 import { songRequestCard } from "./custom.mjs";
+import { reviewsSection, ratingSummary, ratingLine } from "./trust.mjs";
 
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
 const minPrice = () => Math.min(...Object.values(TIERS).map((t) => t.priceIdr));
@@ -164,10 +165,12 @@ export function mountMusic(app, db, deps = {}) {
         ${a.verified ? `<span class="vline">${badge(true)} Verified artist</span>` : `<span class="eyebrow" style="margin:0">Artist</span>`}
         <h1>${esc(a.name)}</h1>
         <p class="mut">${esc([a.location, `${songs.length} song${songs.length === 1 ? "" : "s"} on Kliva`, sold ? `licensed ${sold}×` : ""].filter(Boolean).join(" · "))}</p>
+        ${ratingSummary(db, a.id).n ? `<p><a href="#reviews" style="text-decoration:none;color:var(--fg)">${ratingLine(ratingSummary(db, a.id))}</a></p>` : ""}
         <div class="acts">${playBtn(songs[0])}<a class="btn ghost" href="#songs">See songs</a></div>
       </div></section>
       ${a.bio || L.length ? `<div class="card"><b>About</b>${a.bio ? `<p style="margin-top:8px;white-space:pre-line">${esc(a.bio)}</p>` : ""}${L.length ? `<div class="links">${L.map(([k, t]) => `<a href="${esc(links[k])}" rel="noopener nofollow" target="_blank">${t} ↗</a>`).join("")}</div>` : ""}</div>` : ""}
       <h2 id="songs">Songs</h2><div>${songs.map(trackRow).join("")}</div>
+      ${reviewsSection(db, a.id)}
       ${a.verified ? `<p class="mut" style="font-size:14px;margin-top:22px">${badge(true)} Kliva checked that ${esc(a.name)} controls both the composition and the master recording of every song here.</p>` : ""}`, { on: "catalog", wide: true }));
   });
 

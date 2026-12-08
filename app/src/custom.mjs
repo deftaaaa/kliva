@@ -18,6 +18,7 @@ import { requireUser, isAdmin } from "./auth.mjs";
 import { sendEmail, mails } from "./mailer.mjs";
 import { createPayment, providerName } from "./payments.mjs";
 import { issueLicence, licencePdf } from "./licence.mjs";
+import { onLicenceIssued, requestTrust, ratingSummary, ratingLine } from "./trust.mjs";
 
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
@@ -129,6 +130,7 @@ export function mountCustom(app, db, deps = {}) {
       request_id: r.id, description: `Custom version of "${r.song_title}": ${offer?.deliverables || r.brief}`.slice(0, 400),
       deliverable_sha256: d?.final_sha256 || null,
     });
+    onLicenceIssued(db, o.id, deps);
     say(rid, "system", `${how} Licence ${lic.id} is issued and the full-quality file is unlocked.`, "system", lic.id);
     const pdf = await licencePdf(lic).catch(() => null);
     sendEmail(mails.licence({ buyer_email: r.buyer_email, buyer_name: r.buyer_name, title: `${r.song_title} (custom)` }, lic, pdf), deps);
@@ -337,6 +339,7 @@ export function mountCustom(app, db, deps = {}) {
       ${req.query.err ? `<p class="err">${esc(req.query.err)}</p>` : ""}
       <div class="msgs">${msgs.map(bubble).join("")}</div>
       ${acts}
+      <div id="reviews">${requestTrust(db, r, role, order)}</div>
       ${canWrite ? `<form id="composer" class="composer" method="post" action="/requests/${esc(r.id)}/messages"><textarea name="body" required maxlength="2000" rows="2" placeholder="Write a message…"></textarea><button class="btn sm">Send</button></form>` : ""}
       </section>${side}</div>`, { on: "messages", wide: true }));
   });
@@ -586,7 +589,8 @@ export const songRequestCard = (db, s) => {
   const a = db.prepare("SELECT * FROM artists WHERE id = ?").get(s.artistId);
   if (!acceptsRequests(a)) return "";
   const types = artistTypes(a).filter((t) => CUSTOM.types[t]).map((t) => CUSTOM.types[t].toLowerCase());
-  return `<div class="card hb"><b>Need a custom version?</b> <span class="mut">${esc(a.name)} takes requests${types.length ? `: ${esc(types.join(", "))}` : ""}. From ${idr(a.custom_min_idr)}, and you only pay after you agree on the price.</span>
+  const rs = ratingSummary(db, a.id);
+  return `<div class="card hb"><b>Need a custom version?</b>${rs.n ? ` <a href="/artists/${esc(a.id)}#reviews" style="text-decoration:none">${ratingLine(rs)}</a>` : ""} <span class="mut">${esc(a.name)} takes requests${types.length ? `: ${esc(types.join(", "))}` : ""}. From ${idr(a.custom_min_idr)}, and you only pay after you agree on the price.</span>
     <div><a class="btn ghost" href="/songs/${esc(s.id)}/request">Request a custom version</a></div></div>`;
 };
 
