@@ -54,3 +54,12 @@ Notifications are checked with `SHA512(order_id + status_code + gross_amount + S
 - `/admin/payouts?token=…`: what each artist is owed, their payout details, and a form to record a transfer (the artist gets an email).
 - Emails go through Resend when `RESEND_API_KEY` is set, otherwise to the log.
 - Music pages: `/artists/:id` public artist profile (photo, bio, city, links, verified badge, songs), song pages with cover art and credits (performer, writer, producer), catalog with cover tiles and a shared bottom player. Songs without cover art get generated holographic art. `/admin/artists?token=…` verifies artists.
+
+## Notifications, saved songs and the phone app
+
+- **Notifications** (`src/notify.mjs`, `src/inbox.mjs`): one `notify(db, {...})` call writes to the in-app inbox (bell in the nav, `/notifications`) and sends email, WhatsApp and a push notification, each only if the person has it on in `/dashboard/notifications`. Wired today for: licence issued (buyer), sale (artist), upload approved/rejected (artist), payout sent (artist). Custom request updates (`kind: "request"`) are ready to wire once custom requests are on main.
+- **WhatsApp**: people add their number in `/dashboard/notifications` and confirm it with a 6-digit code sent on WhatsApp. Set `WHATSAPP_PROVIDER=fonnte` + `FONNTE_TOKEN` (fastest start), or `meta` + `WHATSAPP_TOKEN` + `WHATSAPP_PHONE_ID` for the official Cloud API (needs an approved utility template named `kliva_update` with three body variables: title, text, link). Without a provider, messages go to the log. WhatsApp texts are in Indonesian.
+- **Push**: the service worker shows notifications when the app is closed. VAPID keys are generated into the data volume on first run (or set `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`). iPhone needs Kliva added to the Home Screen first (iOS 16.4+).
+- **Saved songs** (`src/favorites.mjs`): heart on every song saves to "Favorites"; `/collections` for project collections ("Ramadan campaign"), with ideas based on what's inside. Saves per song: `SELECT COUNT(DISTINCT user_id) FROM collection_songs WHERE song_id = ?`.
+- **Similar songs**: on each song page and at `/api/songs/:id/similar`. Scores genre, mood, shared tags, tempo within 8–20 BPM, and "saved together" by the same people.
+- **Installable app** (`src/pwa.mjs`): `/manifest.webmanifest`, `/sw.js`, icons in `public/icons`, `/offline`, and `/app` with install steps. Only public pages are cached for offline use; dashboards, payments and APIs never are.
