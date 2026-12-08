@@ -11,7 +11,7 @@ import { requireUser } from "./auth.mjs";
 import { cover, MUSIC_CSS } from "./music.mjs";
 
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse|curl|wget|python|node-fetch|undici/i;
-const TRACKED = /^\/(songs\/|catalog|api\/(search|events))/; // only pages that count something get the cookie
+const TRACKED = /^\/($|songs\/|artists\/|catalog|checkout\/|api\/(search|events|e)$)/; // only pages that count something get the cookie (stats + funnel analytics)
 const VID = /^[A-Za-z0-9_-]{12,40}$/;
 export const STATS = {
   minSearchers: Number(process.env.TRENDS_MIN_SEARCHERS || 2), // hide terms fewer people searched, so one brand's brief never shows

@@ -172,7 +172,7 @@ export const songView = (row) => row && ({
   cover: row.cover_file ? `/media/${row.cover_file}` : null, artistId: row.artist_id, verified: Boolean(row.artist_verified),
   artistPhoto: row.artist_photo ? `/media/${row.artist_photo}` : null,
   composer: row.composer || null, producer: row.producer || null, performer: row.performer || null,
-  year: row.release_year || null, description: row.description || null,
+  year: row.release_year || null, description: row.description || null, createdAt: row.created_at || null,
 });
 
 const SONG_SELECT = "SELECT s.*, a.name AS artist, a.verified AS artist_verified, a.photo_file AS artist_photo FROM songs s JOIN artists a ON a.id = s.artist_id";

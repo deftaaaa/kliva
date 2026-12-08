@@ -4,6 +4,7 @@
 import { config, TIERS } from "./config.mjs";
 import { newId, songView, liveSongs, getSong } from "./db.mjs";
 import { page, notFound, esc, idr, requestContext } from "./views.mjs";
+import { track } from "./analytics.mjs";
 import { search } from "./search.mjs";
 import {
   createUser, userByEmail, getUser, login, startSession, endSession, endAllSessions, loadUser, requireUser, safeNext,
@@ -69,6 +70,7 @@ export function mountPortal(app, db, deps = {}, upload) {
       || (userByEmail(db, v.email) ? "There's already an account with this email. Log in instead." : "");
     if (err) return res.status(400).send(authPage(req, "signup", err, v));
     const u = createUser(db, { ...v, password: pw });
+    track(db, req, "signup", { refId: u.id });
     sendVerify(u);
     startSession(db, res, u.id, secure);
     res.redirect(303, safeNext(v.next));

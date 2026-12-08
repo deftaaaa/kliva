@@ -16,6 +16,12 @@ import { issueLicence, checkLicence, licencePdf, signingKeys } from "./licence.m
 import { page, notFound, esc, idr } from "./views.mjs";
 import { mountCustom } from "./custom.mjs";
 import { mountLegal } from "./legal.mjs";
+import { mountSeo, decorateLanding, NOINDEX, OG_IMAGE } from "./seo.mjs";
+import { initAnalytics, clientEventHandler, track, trackForOrder } from "./analytics.mjs";
+import { initMonitoring, reportError, clientErrorHandler } from "./monitoring.mjs";
+import { mountOps } from "./ops.mjs";
+import { CLIENT_JS } from "./client-script.mjs";
+import { readFileSync } from "node:fs";
 import { notify } from "./notify.mjs";
 import { mountInbox } from "./inbox.mjs";
 import { mountFavorites } from "./favorites.mjs";
@@ -33,10 +39,19 @@ export function createApp(db, deps = {}) {
   const upload = makeUpload(uploadDir);
 
   app.disable("x-powered-by");
+  app.set("trust proxy", 1); // Fly's proxy: real client IP and https scheme
+  initMonitoring(db, deps);
+  initAnalytics(db);
   app.use(express.json({ limit: "100kb" }));
   app.use(express.urlencoded({ extended: false, limit: "100kb" }));
+  app.use(visitorId); // anonymous id so stats count each person once per day; also the funnel analytics visitor
+  app.use((req, res, next) => { if (NOINDEX.test(req.path)) res.set("X-Robots-Tag", "noindex"); next(); });
+  app.get("/k.js", (_req, res) => res.type("application/javascript").set("Cache-Control", "public, max-age=3600").send(CLIENT_JS));
+  app.get(OG_IMAGE, (_req, res) => res.sendFile(path.resolve(path.dirname(config.websiteFile), "og.png"), { maxAge: "7d" }));
+  app.post("/api/e", clientEventHandler(db));
+  app.post("/api/client-errors", clientErrorHandler);
+  mountSeo(app, db);
   app.use("/media", express.static(uploadDir, { fallthrough: false, maxAge: "1d", setHeaders: (r) => r.set("X-Content-Type-Options", "nosniff") }));
-  app.use(visitorId); // anonymous id so stats count each person once per day
   mountPortal(app, db, deps, upload);
   mountInbox(app, db, deps); // notifications inbox + settings, push subscriptions
   mountFavorites(app, db, deps); // saved songs, collections, similar songs
@@ -49,8 +64,17 @@ export function createApp(db, deps = {}) {
   mountTrust(app, db, deps); // reviews, help + refunds, invoices, YouTube allowlist
 
   // ---------- website + API ----------
-  app.get("/", (_req, res) => existsSync(config.websiteFile) ? res.sendFile(config.websiteFile) : res.redirect("/artist"));
-  app.get("/api/health", (_req, res) => res.json({ ok: true, search: config.xaiKey ? "grok" : "keyword", payments: providerName() }));
+  // Landing page with SEO tags and /k.js added; read once per process.
+  let landing = null;
+  app.get("/", (_req, res) => {
+    if (!existsSync(config.websiteFile)) return res.redirect("/artist");
+    landing ??= decorateLanding(readFileSync(config.websiteFile, "utf8"));
+    res.type("html").send(landing);
+  });
+  app.get("/api/health", (_req, res) => {
+    try { db.prepare("SELECT 1").get(); } catch (e) { reportError(e, { path: "/api/health" }); return res.status(503).json({ ok: false, db: "down" }); }
+    res.json({ ok: true, search: config.xaiKey ? "grok" : "keyword", payments: providerName() });
+  });
   app.get("/api/songs", (_req, res) => res.json({ songs: liveSongs(db) }));
   app.post("/api/search", async (req, res) => {
     const brief = clean(req.body?.brief, 500);
@@ -146,6 +170,7 @@ export function createApp(db, deps = {}) {
     const song = getSong(db, req.params.songId);
     if (!song || song.status !== "live") return res.status(404).send(notFound("Song"));
     const bill = req.user ? (() => { try { return JSON.parse(db.prepare("SELECT billing FROM users WHERE id = ?").get(req.user.id)?.billing || "{}"); } catch { return {}; } })() : {};
+    track(db, req, "checkout_view", { refId: song.id, props: { tier: req.query.tier || null } });
     res.send(checkoutForm(song, "", req.user ? { name: req.user.name, email: req.user.email, company: bill.company, channel: bill.channel, tier: TIERS[req.query.tier] ? req.query.tier : "" } : { tier: TIERS[req.query.tier] ? req.query.tier : "" }));
   });
   app.post("/checkout/:songId", async (req, res) => {
@@ -162,12 +187,13 @@ export function createApp(db, deps = {}) {
     db.prepare(`INSERT INTO orders (id, song_id, tier, amount_idr, artist_share_idr, buyer_name, buyer_email, buyer_company, project, provider, user_id, yt_channel)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(order.id, song.id, v.tier, tier.priceIdr, Math.floor(tier.priceIdr * Math.round(config.artistShare * 100) / 100),
       v.name, v.email, v.company || null, v.project || null, providerName(), req.user?.id || null, channel);
+    track(db, req, "order_created", { refId: order.id, props: { song: song.id, tier: v.tier, amount: tier.priceIdr } });
     try {
       const { redirectUrl, ref } = await createPayment(order, song, deps);
       if (ref) db.prepare("UPDATE orders SET provider_ref = ? WHERE id = ?").run(ref, order.id);
       res.redirect(303, redirectUrl);
     } catch (e) {
-      console.error("createPayment failed:", e.message);
+      reportError(e, { path: `checkout ${song.id}` });
       db.prepare("UPDATE orders SET status = 'failed' WHERE id = ?").run(order.id);
       res.status(502).send(checkoutForm(song, "We couldn't start the payment. Please try again in a minute.", v));
     }
@@ -178,8 +204,12 @@ export function createApp(db, deps = {}) {
     // Custom orders: the money is held and the licence waits for the buyer to accept the delivery.
     if (db.prepare("SELECT kind FROM orders WHERE id = ?").get(orderId)?.kind === "custom") { if (changes) custom.onPaid(orderId); return null; }
     const lic = issueLicence(db, orderId);
-    if (changes) onLicenceIssued(db, orderId, deps);
-    if (changes) notifyPaid(orderId, lic).catch((e) => console.error("paid emails failed:", e.message));
+    if (changes) {
+      const o = db.prepare("SELECT song_id, tier, amount_idr FROM orders WHERE id = ?").get(orderId);
+      trackForOrder(db, "paid", orderId, { song: o?.song_id, tier: o?.tier, amount: o?.amount_idr });
+      onLicenceIssued(db, orderId, deps);
+      notifyPaid(orderId, lic).catch((e) => reportError(e, { path: "notifyPaid" }));
+    }
     return lic;
   };
   // Licence PDF to the buyer, "you made a sale" to the artist. Runs after the response; never blocks payment.
@@ -287,7 +317,7 @@ export function createApp(db, deps = {}) {
     const orders = db.prepare("SELECT o.*, s.title FROM orders o JOIN songs s ON s.id = o.song_id ORDER BY o.created_at DESC LIMIT 50").all();
     const tok = esc(req.query.token);
     res.send(page("Admin", `<p class="mut" style="font-size:14px">Search: ${config.xaiKey ? `AI (Grok, ${esc(config.grokModel)})` : "keyword fallback. Add the GitHub secret XAI_API_KEY and redeploy to turn on AI search."} · Email: ${process.env.RESEND_API_KEY ? "on" : "off (RESEND_API_KEY)"}</p>
-      <p><a href="/admin/payouts?token=${tok}">Artist payouts →</a> · <a href="/admin/artists?token=${tok}">Verify artists →</a> · <a href="/admin/requests?token=${tok}">Custom requests and disputes →</a> · <a href="/admin/trust?token=${tok}">Help, refunds, claims, faktur →</a></p><h1>Songs waiting for review (${songs.length})</h1>
+      <p><a href="/admin/payouts?token=${tok}">Artist payouts →</a> · <a href="/admin/artists?token=${tok}">Verify artists →</a> · <a href="/admin/requests?token=${tok}">Custom requests and disputes →</a> · <a href="/admin/trust?token=${tok}">Help, refunds, claims, faktur →</a> · <a href="/admin/analytics?token=${tok}">Analytics →</a> · <a href="/admin/health?token=${tok}">Errors &amp; backups →</a></p><h1>Songs waiting for review (${songs.length})</h1>
       ${songs.map((s) => `<div class="card"><b>${esc(s.title)}</b> · ${esc(s.artist)} &lt;${esc(s.email)}&gt;<br>
         ${s.cover_file ? `<img src="/media/${esc(s.cover_file)}" alt="" width="72" height="72" style="float:right;border-radius:10px;object-fit:cover">` : ""}
         <span class="mut">${esc(s.genre || "")} ${esc(s.mood || "")} ${s.bpm || ""} BPM · performed by ${esc(s.performer || "")} · written by ${esc(s.composer || "")}${s.producer ? ` · produced by ${esc(s.producer)}` : ""}</span> ${JSON.parse(s.tags).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}
@@ -313,8 +343,13 @@ export function createApp(db, deps = {}) {
   });
 
   mountLegal(app);
+  mountOps(app, db);
 
   app.use((_req, res) => res.status(404).send(notFound()));
-  app.use((err, _req, res, _next) => { console.error(err); res.status(500).send(page("Error", "<h1>Something went wrong</h1>")); });
+  app.use((err, req, res, _next) => {
+    const status = err.status || err.statusCode || 500;
+    if (status >= 500) reportError(err, { path: `${req.method} ${req.originalUrl}` });
+    res.status(status).send(page("Error", status >= 500 ? `<h1>Something went wrong</h1><p class="mut">We've been notified and will look into it. Please try again in a minute.</p>` : `<h1>That didn't work</h1><p class="mut">Please check the page and try again.</p>`));
+  });
   return app;
 }

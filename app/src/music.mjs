@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { TIERS } from "./config.mjs";
 import { liveSongs, getSong, artistSongs } from "./db.mjs";
 import { page, notFound, esc, idr } from "./views.mjs";
+import { songMeta, artistMeta, catalogMeta } from "./seo.mjs";
 import { search } from "./search.mjs";
 import { isAdmin } from "./auth.mjs";
 import { heartBtn, HEART_CSS, HEART_JS, COL_CSS, similarSongs, addToCollection } from "./favorites.mjs";
@@ -131,7 +132,7 @@ export function mountMusic(app, db, deps = {}) {
       <form class="filters" method="get" action="/catalog"><label>Search<input name="q" placeholder="title, artist, writer, tag" value="${esc(q)}"></label>
         <label>Genre${sel("genre", opts("genre"), genre)}</label><label>Mood${sel("mood", opts("mood"), mood)}</label><button class="btn ghost">Filter</button></form>
       ${lead || `<p class="mut">${songs.length} song${songs.length === 1 ? "" : "s"}${q || genre || mood ? ` · <a href="/catalog">clear filters</a>` : ""}</p>`}
-      ${songs.length ? `<div class="tiles">${songs.map(songTile).join("")}</div>` : `<p class="mut">Nothing matches yet. Try fewer filters.</p>`}`, { on: "catalog", wide: true }));
+      ${songs.length ? `<div class="tiles">${songs.map(songTile).join("")}</div>` : `<p class="mut">Nothing matches yet. Try fewer filters.</p>`}`, { on: "catalog", wide: true, meta: brief || q || genre || mood ? { ...catalogMeta(), noindex: true } : catalogMeta() }));
   });
 
   app.get("/songs/:id", (req, res) => {
@@ -161,7 +162,7 @@ export function mountMusic(app, db, deps = {}) {
         ${Object.entries(TIERS).map(([k, t]) => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><div style="flex:1;min-width:220px"><b>${esc(t.name)} · ${idr(t.priceIdr)}</b><br><span class="mut" style="font-size:14px">${esc(t.usage)} ${esc(t.term)}.</span></div><a class="btn ghost sm" style="margin:0" href="/checkout/${esc(s.id)}?tier=${k}">Choose</a></div>`).join("")}</div>
       ${songRequestCard(db, s)}
       ${similar.length ? `<h2>Similar songs</h2><p class="mut" style="margin-top:-6px;font-size:14px">Same feel, different artists. Handy when you need options for a client.</p><div class="tiles">${similar.map(songTile).join("")}</div>` : ""}
-      ${more.length ? `<h2>More from ${esc(s.artist)}</h2><div>${more.map((x, i) => trackRow(x, i)).join("")}</div>` : ""}`, { on: "catalog", wide: true }));
+      ${more.length ? `<h2>More from ${esc(s.artist)}</h2><div>${more.map((x, i) => trackRow(x, i)).join("")}</div>` : ""}`, { on: "catalog", wide: true, meta: songMeta(s) }));
   });
 
   app.get("/artists/:id", (req, res) => {
@@ -182,7 +183,7 @@ export function mountMusic(app, db, deps = {}) {
       ${a.bio || L.length ? `<div class="card"><b>About</b>${a.bio ? `<p style="margin-top:8px;white-space:pre-line">${esc(a.bio)}</p>` : ""}${L.length ? `<div class="links">${L.map(([k, t]) => `<a href="${esc(links[k])}" rel="noopener nofollow" target="_blank">${t} ↗</a>`).join("")}</div>` : ""}</div>` : ""}
       <h2 id="songs">Songs</h2><div>${songs.map((x, i) => trackRow(x, i)).join("")}</div>
       ${reviewsSection(db, a.id)}
-      ${a.verified ? `<p class="mut" style="font-size:14px;margin-top:22px">${badge(true)} Kliva checked that ${esc(a.name)} controls both the composition and the master recording of every song here.</p>` : ""}`, { on: "catalog", wide: true }));
+      ${a.verified ? `<p class="mut" style="font-size:14px;margin-top:22px">${badge(true)} Kliva checked that ${esc(a.name)} controls both the composition and the master recording of every song here.</p>` : ""}`, { on: "catalog", wide: true, meta: artistMeta(a, songs, links) }));
   });
 
   // Admin: mark artists as verified after checking their rights paperwork.

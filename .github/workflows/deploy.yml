@@ -35,6 +35,12 @@ jobs:
           flyctl volumes list -a "$APP" --json | grep -q kliva_data \
             || flyctl volumes create kliva_data -a "$APP" -r "$REGION" -s 1 -y
 
+      - name: Keep 14 days of daily volume snapshots
+        run: |
+          for id in $(flyctl volumes list -a "$APP" --json | jq -r '.[] | select(.name == "kliva_data") | .id'); do
+            flyctl volumes update "$id" -a "$APP" --scheduled-snapshots=true --snapshot-retention 14 || echo "could not update snapshot settings for $id"
+          done
+
       - name: Sync secrets from GitHub
         env:
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
@@ -42,6 +48,8 @@ jobs:
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
           BASE_URL: ${{ vars.BASE_URL }}
           BUSINESS_OWNER: ${{ vars.BUSINESS_OWNER }}
           BUSINESS_ADDRESS: ${{ vars.BUSINESS_ADDRESS }}
@@ -56,7 +64,7 @@ jobs:
           WHATSAPP_TEMPLATE: ${{ vars.WHATSAPP_TEMPLATE }}
         run: |
           args=("BASE_URL=${BASE_URL:-https://$APP.fly.dev}")
-          for k in ADMIN_TOKEN MIDTRANS_SERVER_KEY XAI_API_KEY RESEND_API_KEY EMAIL_FROM BUSINESS_OWNER BUSINESS_ADDRESS CONTACT_WHATSAPP CONTACT_INSTAGRAM BUSINESS_NPWP TAX_PKP WHATSAPP_PROVIDER FONNTE_TOKEN WHATSAPP_TOKEN WHATSAPP_PHONE_ID WHATSAPP_TEMPLATE; do
+          for k in ADMIN_TOKEN MIDTRANS_SERVER_KEY XAI_API_KEY RESEND_API_KEY EMAIL_FROM ALERT_EMAIL GOOGLE_SITE_VERIFICATION BUSINESS_OWNER BUSINESS_ADDRESS CONTACT_WHATSAPP CONTACT_INSTAGRAM BUSINESS_NPWP TAX_PKP WHATSAPP_PROVIDER FONNTE_TOKEN WHATSAPP_TOKEN WHATSAPP_PHONE_ID WHATSAPP_TEMPLATE; do
             [ -n "${!k}" ] && args+=("$k=${!k}")
           done
           flyctl secrets set --stage -a "$APP" "${args[@]}"
