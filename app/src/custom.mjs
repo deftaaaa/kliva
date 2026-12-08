@@ -16,6 +16,7 @@ import { newId, getSong } from "./db.mjs";
 import { page, notFound, esc, idr } from "./views.mjs";
 import { requireUser, isAdmin } from "./auth.mjs";
 import { sendEmail, mails } from "./mailer.mjs";
+import { notify } from "./notify.mjs";
 import { createPayment, providerName } from "./payments.mjs";
 import { issueLicence, licencePdf } from "./licence.mjs";
 import { onLicenceIssued, requestTrust, ratingSummary, ratingLine } from "./trust.mjs";
@@ -93,7 +94,13 @@ export function mountCustom(app, db, deps = {}) {
     limits: { fileSize: 60 * 1024 * 1024, files: 2 },
     fileFilter: (_q, f, cb) => cb(null, /^audio\/(mpeg|mp3|wav|x-wav|wave)$/.test(f.mimetype) && /\.(mp3|wav)$/i.test(f.originalname)),
   });
-  const mail = (to, subject, text) => to && !to.endsWith(".invalid") ? sendEmail(mails.custom(to, subject, text), deps) : null;
+  // Every custom-request email also lands in the inbox, WhatsApp and push (kind "request"), per the person's settings.
+  const mail = (to, subject, text) => {
+    if (!to || to.endsWith(".invalid")) return null;
+    const url = (text.match(/\/requests\/[\w-]+/) || [])[0] || "/requests";
+    const short = text.replace(/^Hi [^\n]*,\n\n/, "").split("\n\n")[0].replace(/https?:\/\/\S+/g, "").trim().slice(0, 240);
+    return notify(db, { email: to, kind: "request", title: subject, text: short, url, mail: mails.custom(to, subject, text) }, deps).catch((e) => console.error("request notify failed:", e.message));
+  };
   const link = (r) => `${config.baseUrl}/requests/${r.id}`;
   const touch = (rid) => db.prepare("UPDATE custom_requests SET updated_at = ? WHERE id = ?").run(iso(), rid);
   const say = (rid, sender, body, kind = "text", refId = null, masked = 0) => {

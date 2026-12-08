@@ -63,7 +63,9 @@ test("stats page shows views, plays, saves, licences and revenue per song", asyn
   const co = await req(`/checkout/${songId}`, { method: "POST", body: { tier: "creator", name: "Budi", email: "budi@example.com", agree: "1" } });
   await req(co.headers.get("location"), { method: "POST" });
   // Saves come from the favourites feature's table when it exists.
-  db.exec(`CREATE TABLE IF NOT EXISTS collection_songs (collection_id TEXT, song_id TEXT, user_id TEXT, added_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (collection_id, song_id))`);
+  // Two real users with a Favorites collection each (the table has foreign keys).
+  db.exec(`INSERT INTO users (id, email, name, password_hash) VALUES ('u1', 'u1@example.com', 'U1', 'x'), ('u2', 'u2@example.com', 'U2', 'x');
+    INSERT INTO collections (id, user_id, name, is_default) VALUES ('c1', 'u1', 'Favorites', 1), ('c2', 'u2', 'Favorites', 1);`);
   db.prepare("INSERT INTO collection_songs (collection_id, song_id, user_id) VALUES ('c1', ?, 'u1'), ('c2', ?, 'u2')").run(songId, songId);
 
   const html = await (await req("/dashboard/stats", { cookie: artistCookie })).text();

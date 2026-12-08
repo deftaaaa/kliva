@@ -12,6 +12,7 @@ import {
 import { sendEmail, mails, emailEnabled } from "./mailer.mjs";
 import { checkImage } from "./uploads.mjs";
 import { avatar, parseLinks } from "./music.mjs";
+import { notify } from "./notify.mjs";
 import { unreadCount, heldForArtist, dashboardCustom } from "./custom.mjs";
 import { artistTaskCount, ratingSummary } from "./trust.mjs";
 
@@ -180,7 +181,7 @@ export function mountPortal(app, db, deps = {}, upload) {
     }
 
     res.send(shell(req, "Dashboard", `<span class="eyebrow">Dashboard</span><h1>Hi, ${esc(u.name)}</h1>${banner}${dashboardCustom(db, u, artist)}${licences}${music}
-      <p class="mut" style="margin-top:30px;font-size:14px"><a href="/dashboard/profile">Profile, password and payout details</a> · <a href="/dashboard/billing">Billing, NPWP and YouTube channel</a>${artist ? ` · <a href="/dashboard/content-id">Content ID and claims</a>` : ""}</p>`, { on: "dashboard", wide: true }));
+      <p class="mut" style="margin-top:30px;font-size:14px"><a href="/dashboard/profile">Profile, password and payout details</a> · <a href="/dashboard/billing">Billing, NPWP and YouTube channel</a> · <a href="/dashboard/notifications">Notifications and WhatsApp</a> · <a href="/collections">Saved songs</a>${artist ? ` · <a href="/dashboard/content-id">Content ID and claims</a>` : ""}</p>`, { on: "dashboard", wide: true }));
   });
 
   // ---------- profile + payout details ----------
@@ -259,7 +260,10 @@ export function mountPortal(app, db, deps = {}, upload) {
     if (a && amount > 0 && amount <= artistMoney(db, a.id).balance) {
       const p = { id: newId("pay"), amount_idr: amount, reference: clean(req.body.reference, 100) || null };
       db.prepare("INSERT INTO payouts (id, artist_id, amount_idr, reference) VALUES (?, ?, ?, ?)").run(p.id, a.id, p.amount_idr, p.reference);
-      sendEmail(mails.payout(a, p), deps);
+      notify(db, { userId: a.user_id, email: a.email, kind: "payout", url: "/dashboard",
+        title: `We sent you ${idr(p.amount_idr)}`, text: p.reference ? `Transfer reference ${p.reference}.` : "It should reach your account within 1 working day.",
+        wa: `Kliva sudah mentransfer ${idr(p.amount_idr)} ke rekeningmu.${p.reference ? ` Referensi: ${p.reference}.` : ""} Detail di dashboard:`,
+        mail: mails.payout(a, p) }, deps).catch((e) => console.error("payout notify failed:", e.message));
     }
     res.redirect(303, `/admin/payouts?token=${encodeURIComponent(req.query.token)}`);
   });
