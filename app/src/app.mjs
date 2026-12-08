@@ -22,6 +22,10 @@ import { initMonitoring, reportError, clientErrorHandler } from "./monitoring.mj
 import { mountOps } from "./ops.mjs";
 import { CLIENT_JS } from "./client-script.mjs";
 import { readFileSync } from "node:fs";
+import { notify } from "./notify.mjs";
+import { mountInbox } from "./inbox.mjs";
+import { mountFavorites } from "./favorites.mjs";
+import { mountPwa } from "./pwa.mjs";
 import { mountStats, visitorId, logSearch } from "./stats.mjs";
 import { mountTrust, onLicenceIssued, orderTrustLinks, normalizeChannel } from "./trust.mjs";
 
@@ -49,6 +53,9 @@ export function createApp(db, deps = {}) {
   mountSeo(app, db);
   app.use("/media", express.static(uploadDir, { fallthrough: false, maxAge: "1d", setHeaders: (r) => r.set("X-Content-Type-Options", "nosniff") }));
   mountPortal(app, db, deps, upload);
+  mountInbox(app, db, deps); // notifications inbox + settings, push subscriptions
+  mountFavorites(app, db, deps); // saved songs, collections, similar songs
+  mountPwa(app); // manifest, service worker, icons, offline page
   mountMusic(app, db, deps); // accounts, dashboard, catalog (sets req.user)
   mountStats(app, db, { artistForUser }); // creator stats + demand insights
   mountAgreement(app);
@@ -208,9 +215,16 @@ export function createApp(db, deps = {}) {
   // Licence PDF to the buyer, "you made a sale" to the artist. Runs after the response; never blocks payment.
   const notifyPaid = async (orderId, lic) => {
     const o = db.prepare(`SELECT o.*, s.title, s.artist_id FROM orders o JOIN songs s ON s.id = o.song_id WHERE o.id = ?`).get(orderId);
-    await sendEmail(mails.licence(o, lic, await licencePdf(lic)), deps);
+    const tierName = TIERS[o.tier]?.name || o.tier;
+    await notify(db, { userId: o.user_id, email: o.buyer_email, kind: "licence", url: `/order/${o.id}`,
+      title: `Your licence for "${o.title}" is ready`, text: `${tierName} plan · licence ${lic.id}. Download the PDF any time.`,
+      wa: `Lisensi "${o.title}" (${tierName}) sudah terbit. Nomor lisensi ${lic.id}. Unduh PDF-nya di sini:`,
+      mail: mails.licence(o, lic, await licencePdf(lic)) }, deps);
     const a = db.prepare("SELECT * FROM artists WHERE id = ?").get(o.artist_id);
-    if (a && !a.email.endsWith(".invalid")) await sendEmail(mails.sale(a, { ...o, tierName: TIERS[o.tier]?.name || o.tier }, o.artist_share_idr), deps);
+    if (a && !a.email.endsWith(".invalid")) await notify(db, { userId: a.user_id, email: a.email, kind: "sale", url: "/dashboard",
+      title: `You made a sale: "${o.title}"`, text: `${tierName} plan · your share ${idr(o.artist_share_idr)}.`,
+      wa: `Lagu "${o.title}" baru saja dilisensikan (${tierName}). Bagianmu: ${idr(o.artist_share_idr)}. Lihat pendapatanmu:`,
+      mail: mails.sale(a, { ...o, tierName }, o.artist_share_idr) }, deps);
   };
 
   // Mock gateway, development only.
@@ -317,9 +331,14 @@ export function createApp(db, deps = {}) {
     if (!isAdmin(req.query.token)) return res.status(404).send(notFound());
     const status = req.body.status === "live" ? "live" : "rejected";
     const note = status === "rejected" ? clean(req.body.note, 300) || null : null;
-    const before = db.prepare("SELECT s.*, a.name AS artist_name, a.email FROM songs s JOIN artists a ON a.id = s.artist_id WHERE s.id = ?").get(req.params.id);
+    const before = db.prepare("SELECT s.*, a.name AS artist_name, a.email, a.user_id AS user_id_artist FROM songs s JOIN artists a ON a.id = s.artist_id WHERE s.id = ?").get(req.params.id);
     db.prepare("UPDATE songs SET status = ?, review_note = ? WHERE id = ?").run(status, note, req.params.id);
-    if (before && before.status !== status) sendEmail(mails.songReviewed({ name: before.artist_name, email: before.email }, before, status, note), deps);
+    if (before && before.status !== status) notify(db, { userId: before.user_id_artist, email: before.email, kind: "review",
+      url: status === "live" ? `/songs/${before.id}` : "/dashboard",
+      title: status === "live" ? `"${before.title}" is live on Kliva` : `"${before.title}" needs changes`,
+      text: status === "live" ? "It now shows in search and the catalog." : note || "Open your dashboard to see why.",
+      wa: status === "live" ? `Lagu "${before.title}" sudah lolos review dan tayang di katalog Kliva:` : `Lagu "${before.title}" belum bisa tayang.${note ? ` Alasan: ${note}.` : ""} Cek dashboard kamu:`,
+      mail: mails.songReviewed({ name: before.artist_name, email: before.email }, before, status, note) }, deps).catch((e) => console.error("review notify failed:", e.message));
     res.redirect(303, `/admin?token=${encodeURIComponent(req.query.token)}`);
   });
 

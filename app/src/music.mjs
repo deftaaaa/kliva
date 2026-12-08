@@ -7,6 +7,7 @@ import { page, notFound, esc, idr } from "./views.mjs";
 import { songMeta, artistMeta, catalogMeta } from "./seo.mjs";
 import { search } from "./search.mjs";
 import { isAdmin } from "./auth.mjs";
+import { heartBtn, HEART_CSS, HEART_JS, COL_CSS, similarSongs, addToCollection } from "./favorites.mjs";
 import { recordEvent, logSearch } from "./stats.mjs";
 import { songRequestCard } from "./custom.mjs";
 import { reviewsSection, ratingSummary, ratingLine } from "./trust.mjs";
@@ -32,18 +33,18 @@ const playBtn = (s, cls = "") => s.preview
 const meta = (s) => [s.genre, s.mood, s.bpm && `${s.bpm} BPM`].filter(Boolean).map(esc).join(" · ");
 
 export const songTile = (s) => `<article class="tile">
-  <div class="art"><a href="/songs/${esc(s.id)}" tabindex="-1">${cover(s, 400, "big")}</a>${playBtn(s, "float")}</div>
+  <div class="art"><a href="/songs/${esc(s.id)}" tabindex="-1">${cover(s, 400, "big")}</a>${heartBtn(s, "float")}${playBtn(s, "float")}</div>
   <a class="t" href="/songs/${esc(s.id)}">${esc(s.title)}</a>
   <div class="by">${artistLink(s)}</div>
   ${s.reason ? `<p class="why">${s.match ? `<b class="ok">${s.match}% match</b> · ` : ""}${esc(s.reason)}</p>` : `<p class="why mut">${meta(s)}</p>`}
   <a class="btn sm" href="/checkout/${esc(s.id)}">License · from ${idr(minPrice())}</a>
 </article>`;
 
-export const trackRow = (s, i) => `<div class="trow">
+export const trackRow = (s, i, extra = "") => `<div class="trow">
   <span class="num">${i + 1}</span>${playBtn(s)}${cover(s, 44)}
   <div class="tt"><a href="/songs/${esc(s.id)}">${esc(s.title)}</a><span class="mut">${esc([s.performer && s.performer !== s.artist ? `feat. ${s.performer}` : "", s.composer ? `written by ${s.composer}` : ""].filter(Boolean).join(" · ") || s.artist)}</span></div>
   <span class="mut hide-sm">${meta(s)}</span>
-  <a class="btn ghost sm" href="/checkout/${esc(s.id)}">License</a>
+  <div class="ta">${heartBtn(s)}${extra}<a class="btn ghost sm" href="/checkout/${esc(s.id)}">License</a></div>
 </div>`;
 
 export const MUSIC_CSS = `
@@ -67,8 +68,9 @@ export const MUSIC_CSS = `
 @media(hover:none){.tile .play.float{opacity:1;transform:none}}
 .tile .t{font-weight:600;color:var(--fg);text-decoration:none;font-size:16px}.tile .by{font-size:14px}.tile .why{font-size:13px;margin:2px 0 0}.tile .btn{margin-top:10px;align-self:flex-start}
 .trow{display:grid;grid-template-columns:24px 40px 44px 1fr auto auto;gap:14px;align-items:center;padding:10px 12px;border-radius:14px}.trow:hover{background:rgba(255,255,255,.05)}
+.trow .ta{display:flex;align-items:center;gap:8px}.trow .ta .heart{width:36px;height:36px}
 .trow .num{color:var(--dim);font:500 13px "Geist Mono",monospace;text-align:right}.trow .tt{display:flex;flex-direction:column;line-height:1.35}.trow .tt a{color:var(--fg);text-decoration:none;font-weight:600}.trow .tt .mut{font-size:13px}.trow .btn{margin:0}
-@media(max-width:700px){.trow{grid-template-columns:40px 44px 1fr auto}.trow .num,.trow .hide-sm{display:none}}
+@media(max-width:700px){.trow{grid-template-columns:40px 44px 1fr auto;gap:12px;padding:10px 6px}.trow .num,.trow .hide-sm,.trow .ta .btn{display:none}}
 .hero{display:grid;grid-template-columns:260px 1fr;gap:36px;align-items:end;margin:30px 0 10px}.hero .cover.big{box-shadow:0 30px 80px -30px rgba(182,156,255,.55)}
 .hero h1{margin:6px 0 10px;font-size:clamp(34px,5vw,64px)}.hero .who{display:flex;align-items:center;gap:10px;font-size:15px}.hero .who a{color:var(--fg);font-weight:600;text-decoration:none}
 .hero .acts{display:flex;gap:12px;align-items:center;margin-top:18px}.hero .acts .play{width:56px;height:56px;background:var(--holo);background-size:220% 100%}.hero .acts .play svg{width:24px;height:24px}.hero .acts .btn{margin:0}
@@ -99,7 +101,7 @@ A.addEventListener("timeupdate",()=>{document.getElementById("mpp").value=A.dura
  if(curId&&A.currentTime>=5&&!sent.has(curId)){sent.add(curId);const body=JSON.stringify({song:curId,kind:"play"});navigator.sendBeacon?navigator.sendBeacon("/api/events",new Blob([body],{type:"application/json"})):fetch("/api/events",{method:"POST",headers:{"Content-Type":"application/json"},body,keepalive:true})}})}</script>`;
 
 // A page with the music styles and the bottom player.
-const mpage = (title, body, opts) => page(title, `<style>${MUSIC_CSS}</style>${body}${PLAYER}`, opts);
+const mpage = (title, body, opts) => page(title, `<style>${MUSIC_CSS}${HEART_CSS}${COL_CSS}</style>${body}${PLAYER}${HEART_JS}`, opts);
 
 export function mountMusic(app, db, deps = {}) {
   app.get("/catalog", async (req, res) => {
@@ -139,12 +141,14 @@ export function mountMusic(app, db, deps = {}) {
     recordEvent(db, req, s.id, "view");
     const more = artistSongs(db, s.artistId).filter((x) => x.id !== s.id).slice(0, 5);
     const sold = db.prepare("SELECT COUNT(*) n FROM orders WHERE song_id = ? AND status = 'paid'").get(s.id).n;
+    const similar = similarSongs(db, s, 4);
     res.send(mpage(`${s.title} by ${s.artist}`, `
       <section class="hero"><div>${cover(s, 260, "big")}</div><div>
         <span class="eyebrow" style="margin:0">Song</span><h1>${esc(s.title)}</h1>
         <div class="who">${avatar({ id: s.artistId, name: s.artist, photo: s.artistPhoto }, 28)}${artistLink(s)}<span class="mut">· ${esc([s.year, s.genre, s.mood, s.bpm && `${s.bpm} BPM`].filter(Boolean).join(" · "))}</span></div>
-        <div class="acts">${playBtn(s)}<a class="btn" href="/checkout/${esc(s.id)}">License this song</a></div>
+        <div class="acts">${playBtn(s)}<a class="btn" href="/checkout/${esc(s.id)}">License this song</a>${heartBtn(s, "big")}</div>
         <div style="margin-top:14px">${s.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+        ${addToCollection(db, req.user, s, clean(req.query.saved, 40))}
       </div></section>
       ${s.description ? `<p class="mut" style="margin-top:22px;max-width:62ch">${esc(s.description)}</p>` : ""}
       <div class="card"><b>Credits</b><div class="credits" style="margin-top:12px">
@@ -157,7 +161,8 @@ export function mountMusic(app, db, deps = {}) {
       <div class="card"><b>One licence covers the song and the recording.</b> <span class="mut">No extra fees to labels or collecting societies for the uses below.</span>
         ${Object.entries(TIERS).map(([k, t]) => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><div style="flex:1;min-width:220px"><b>${esc(t.name)} · ${idr(t.priceIdr)}</b><br><span class="mut" style="font-size:14px">${esc(t.usage)} ${esc(t.term)}.</span></div><a class="btn ghost sm" style="margin:0" href="/checkout/${esc(s.id)}?tier=${k}">Choose</a></div>`).join("")}</div>
       ${songRequestCard(db, s)}
-      ${more.length ? `<h2>More from ${esc(s.artist)}</h2><div>${more.map(trackRow).join("")}</div>` : ""}`, { on: "catalog", wide: true, meta: songMeta(s) }));
+      ${similar.length ? `<h2>Similar songs</h2><p class="mut" style="margin-top:-6px;font-size:14px">Same feel, different artists. Handy when you need options for a client.</p><div class="tiles">${similar.map(songTile).join("")}</div>` : ""}
+      ${more.length ? `<h2>More from ${esc(s.artist)}</h2><div>${more.map((x, i) => trackRow(x, i)).join("")}</div>` : ""}`, { on: "catalog", wide: true, meta: songMeta(s) }));
   });
 
   app.get("/artists/:id", (req, res) => {
@@ -176,7 +181,7 @@ export function mountMusic(app, db, deps = {}) {
         <div class="acts">${playBtn(songs[0])}<a class="btn ghost" href="#songs">See songs</a></div>
       </div></section>
       ${a.bio || L.length ? `<div class="card"><b>About</b>${a.bio ? `<p style="margin-top:8px;white-space:pre-line">${esc(a.bio)}</p>` : ""}${L.length ? `<div class="links">${L.map(([k, t]) => `<a href="${esc(links[k])}" rel="noopener nofollow" target="_blank">${t} ↗</a>`).join("")}</div>` : ""}</div>` : ""}
-      <h2 id="songs">Songs</h2><div>${songs.map(trackRow).join("")}</div>
+      <h2 id="songs">Songs</h2><div>${songs.map((x, i) => trackRow(x, i)).join("")}</div>
       ${reviewsSection(db, a.id)}
       ${a.verified ? `<p class="mut" style="font-size:14px;margin-top:22px">${badge(true)} Kliva checked that ${esc(a.name)} controls both the composition and the master recording of every song here.</p>` : ""}`, { on: "catalog", wide: true, meta: artistMeta(a, songs, links) }));
   });
