@@ -31,28 +31,67 @@ export const config = {
     whatsapp: env.CONTACT_WHATSAPP || "", // e.g. 62812xxxxxxx
     instagram: env.CONTACT_INSTAGRAM || "",
     x: env.CONTACT_X || "KlivaMusic",
+    npwp: env.BUSINESS_NPWP || "", // shown on invoices once set
   },
   artistShare: 0.7, // README: early partners get 70% for their first 12 months
 };
 
-// GUESS: prices in IDR per licence tier. Rafael to confirm. Website shows "$300 / $900" per song.
+// Licence tiers. Prices are still Rafael's to confirm. Indonesian scope (usageId, termId, excludedId)
+// follows Lampiran A of the buyer licence agreement (/lisensi, src/agreement.mjs).
 export const TIERS = {
   creator: {
     name: "Creator",
     priceIdr: 149_000,
-    usage: "Organic social media posts on the licensee's own channels (no paid ads).",
-    term: "Perpetual for content published within 12 months",
+    usage: "Organic content on the licensee's own social media and YouTube channels, one production (no paid ads).",
+    term: "Publish within 12 months; stays up on that channel for good",
+    usageId: "Konten organik di kanal media sosial dan YouTube milik Pemegang Lisensi sendiri, satu Produksi",
+    termId: "Masa Publikasi 12 bulan. Produksi boleh tetap tayang selamanya di kanal tersebut",
+    excludedId: "Iklan berbayar, boosting, konten untuk klien, TV, OOH",
   },
   business: {
     name: "Business",
     priceIdr: 1_490_000,
-    usage: "Organic and paid digital ads (social, YouTube, websites) for one brand.",
-    term: "12 months from issue date",
+    usage: "Organic content and paid digital ads (social, YouTube, websites) for one brand, one production and its cut-downs.",
+    term: "Publish within 12 months; paid ads run for 12 months from issue",
+    usageId: "Konten organik dan iklan digital berbayar (media sosial, YouTube, situs web) untuk satu merek, satu Produksi beserta versi potongnya",
+    termId: "Masa Publikasi 12 bulan. Organik: selamanya. Iklan berbayar: 12 bulan sejak tanggal terbit",
+    excludedId: "TV, radio, bioskop, OOH, in-store",
   },
   campaign: {
     name: "Campaign",
     priceIdr: 4_990_000,
-    usage: "One campaign across digital, OOH and in-store, for one brand. No TV broadcast.",
+    usage: "One campaign for one brand across digital, OOH (digital billboards) and in-store. No TV broadcast.",
     term: "12 months from issue date",
+    usageId: "Satu kampanye untuk satu merek di kanal digital, OOH (billboard digital), dan in-store",
+    termId: "12 bulan sejak tanggal terbit",
+    excludedId: "Siaran TV terestrial, bioskop, jingle merek",
   },
+};
+
+// Custom requests (chat + quote). DECIDED 2026-12-07: Kliva keeps 20%, artist gets 80%.
+// The other numbers are defaults from the design doc that Rafael has not decided yet.
+export const CUSTOM = {
+  artistShare: 0.8,
+  replyHours: 72, // artist must quote or decline within this, or the request expires
+  offerDays: 7, // an offer stays open this long
+  reviewDays: 3, // buyer has this long to accept or ask for a revision; silence = accepted (GUESS)
+  lateGraceDays: 3, // after the deadline plus this, the buyer may cancel for a full refund (GUESS)
+  minPriceIdr: 100_000, // floor for any offer; each artist sets their own "from" price on top (default Rp 500rb, GUESS)
+  maxOpenForNewBuyer: 3, // open requests for a buyer who has never paid
+  maxMessagesBeforeOffer: 20, // buyer messages allowed before the first offer
+  types: { edit: "Cut to length", instrumental: "No vocals", lyrics: "New lyrics", jingle: "New jingle", exclusive: "Exclusive rights" },
+};
+
+// Buyer trust: reviews, refunds and problem reports, invoices, Content ID allowlisting. See src/trust.mjs.
+export const TRUST = {
+  refundDays: 7, // matches /refund: cancel within 7 days if the song was not used yet
+  reviewEditDays: 30, // buyers can change their review for this long
+  maxChannels: 3, // YouTube channels allowlisted per licence
+  whitelistHours: 48, // artist has this long to allowlist a channel or release a claim before Kliva steps in (GUESS)
+  // Tax. Kliva is not a PKP yet, so invoices carry no PPN and faktur pajak requests are only recorded.
+  // When TAX_PKP=true, prices are treated as including PPN 12% on DPP nilai lain 11/12 (PMK 131/2024),
+  // i.e. 11% of the selling price. Check with an accountant before turning it on.
+  pkp: env.TAX_PKP === "true",
+  ppnRate: 0.12,
+  dppFactor: 11 / 12,
 };
