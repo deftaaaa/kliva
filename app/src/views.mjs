@@ -2,6 +2,7 @@
 // (website/index.html): black + holographic foil, Unbounded headings, Geist text, Geist Mono labels,
 // glass cards, pill buttons. Keep the two in sync when the brand changes.
 import { AsyncLocalStorage } from "node:async_hooks";
+import { headTags } from "./seo.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const idr = (n) => "Rp " + Number(n).toLocaleString("id-ID");
@@ -91,9 +92,11 @@ const navHtml = (user, on) => `<nav class="top"><div class="in"><a class="brand"
   ${user ? `<a href="/dashboard" class="${on === "dashboard" ? "on" : ""}">Dashboard</a><form method="post" action="/logout"><button>Log out</button></form>`
     : `<a href="/login" class="${on === "login" ? "on" : ""}">Log in</a><a class="btn sm" href="/signup">Sign up</a>`}</div></div></nav>`;
 
-// opts: { on: active nav item, wide: wider main column for grids, lang } or just a language code ("id").
+// opts: { on: active nav item, wide: wider main column for grids, lang, meta: SEO tags (see seo.mjs headTags) }
+// or just a language code ("id").
 export const page = (title, body, opts = {}) => { if (typeof opts === "string") opts = { lang: opts }; return `<!doctype html><html lang="${opts.lang || "en"}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#060609"><title>${esc(title)} · Kliva</title>
+${headTags(`${title} · Kliva`, opts.meta)}<script src="/k.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>${CSS}</style></head><body><div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 ${navHtml(requestContext.getStore()?.user, opts.on)}<main${opts.wide ? ' class="wide"' : ""}>${body}</main>

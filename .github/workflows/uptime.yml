@@ -1,0 +1,38 @@
+name: Uptime check
+
+# Every 30 minutes: is the live site up? A failed run makes GitHub email the repo owner, and an
+# email also goes to ALERT_EMAIL through Resend when RESEND_API_KEY is set.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ vars.BASE_URL || 'https://kliva.fly.dev' }}
+    steps:
+      - name: Health, landing page and catalog respond
+        run: |
+          set -uo pipefail
+          check() {
+            for i in 1 2 3; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$BASE_URL$1")
+              [ "$code" = "200" ] && { echo "$1 ok"; return 0; }
+              echo "$1 returned $code (attempt $i)"; sleep 15
+            done
+            return 1
+          }
+          check /api/health && check / && check /catalog
+      - name: Email alert
+        if: failure()
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM || 'Kliva <onboarding@resend.dev>' }}
+          ALERT_EMAIL: ${{ vars.ALERT_EMAIL || 'musickliva@gmail.com' }}
+        run: |
+          [ -n "$RESEND_API_KEY" ] || exit 0
+          jq -n --arg from "$EMAIL_FROM" --arg to "$ALERT_EMAIL" --arg url "$BASE_URL" --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{from:$from,to:[$to],subject:"[Kliva DOWN] \($url) is not responding",text:"The uptime check could not reach \($url).\n\nDetails: \($run)"}' |
+            curl -fsS https://api.resend.com/emails -H "Authorization: Bearer $RESEND_API_KEY" -H "Content-Type: application/json" -d @-

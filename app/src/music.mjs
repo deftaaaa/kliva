@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { TIERS } from "./config.mjs";
 import { liveSongs, getSong, artistSongs } from "./db.mjs";
 import { page, notFound, esc, idr } from "./views.mjs";
+import { songMeta, artistMeta, catalogMeta } from "./seo.mjs";
+import { track } from "./analytics.mjs";
 import { search } from "./search.mjs";
 import { isAdmin } from "./auth.mjs";
 
@@ -105,11 +107,13 @@ export function mountMusic(app, db, deps = {}) {
       const r = await search(brief, all, deps);
       const byId = new Map(all.map((s) => [s.id, s]));
       songs = r.results.map((x) => byId.get(x.id) && { ...byId.get(x.id), match: x.match, reason: x.reason }).filter(Boolean);
+      track(db, req, "search", { props: { q: brief, results: songs.length, engine: r.engine } });
       lead = `<p class="mut">Best fits for “${esc(brief)}” · ${r.engine === "grok" ? "AI search" : "keyword search"} · <a href="/catalog">see all songs</a></p>`;
     } else {
       if (genre) songs = songs.filter((s) => s.genre === genre);
       if (mood) songs = songs.filter((s) => s.mood === mood);
       if (q) songs = songs.filter((s) => [s.title, s.artist, s.genre, s.mood, s.composer, s.producer, s.performer, ...s.tags].join(" ").toLowerCase().includes(q));
+      if (q) track(db, req, "search", { props: { q, results: songs.length, engine: "filter" } });
     }
     const sel = (name, list, cur) => `<select name="${name}"><option value="">Any ${name}</option>${list.map((x) => `<option ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
     const artists = db.prepare(`SELECT a.id, a.name, a.photo_file, a.verified, COUNT(s.id) n FROM artists a JOIN songs s ON s.artist_id = a.id AND s.status = 'live'
@@ -122,7 +126,7 @@ export function mountMusic(app, db, deps = {}) {
       <form class="filters" method="get" action="/catalog"><label>Search<input name="q" placeholder="title, artist, writer, tag" value="${esc(q)}"></label>
         <label>Genre${sel("genre", opts("genre"), genre)}</label><label>Mood${sel("mood", opts("mood"), mood)}</label><button class="btn ghost">Filter</button></form>
       ${lead || `<p class="mut">${songs.length} song${songs.length === 1 ? "" : "s"}${q || genre || mood ? ` · <a href="/catalog">clear filters</a>` : ""}</p>`}
-      ${songs.length ? `<div class="tiles">${songs.map(songTile).join("")}</div>` : `<p class="mut">Nothing matches yet. Try fewer filters.</p>`}`, { on: "catalog", wide: true }));
+      ${songs.length ? `<div class="tiles">${songs.map(songTile).join("")}</div>` : `<p class="mut">Nothing matches yet. Try fewer filters.</p>`}`, { on: "catalog", wide: true, meta: brief || q || genre || mood ? { ...catalogMeta(), noindex: true } : catalogMeta() }));
   });
 
   app.get("/songs/:id", (req, res) => {
@@ -147,7 +151,7 @@ export function mountMusic(app, db, deps = {}) {
       <div class="rights"><span>✓ Composition cleared</span><span>✓ Master recording cleared</span>${sold ? `<span>Licensed ${sold}×</span>` : ""}</div></div>
       <div class="card"><b>One licence covers the song and the recording.</b> <span class="mut">No extra fees to labels or collecting societies for the uses below.</span>
         ${Object.entries(TIERS).map(([k, t]) => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><div style="flex:1;min-width:220px"><b>${esc(t.name)} · ${idr(t.priceIdr)}</b><br><span class="mut" style="font-size:14px">${esc(t.usage)} ${esc(t.term)}.</span></div><a class="btn ghost sm" style="margin:0" href="/checkout/${esc(s.id)}?tier=${k}">Choose</a></div>`).join("")}</div>
-      ${more.length ? `<h2>More from ${esc(s.artist)}</h2><div>${more.map(trackRow).join("")}</div>` : ""}`, { on: "catalog", wide: true }));
+      ${more.length ? `<h2>More from ${esc(s.artist)}</h2><div>${more.map(trackRow).join("")}</div>` : ""}`, { on: "catalog", wide: true, meta: songMeta(s) }));
   });
 
   app.get("/artists/:id", (req, res) => {
@@ -166,7 +170,7 @@ export function mountMusic(app, db, deps = {}) {
       </div></section>
       ${a.bio || L.length ? `<div class="card"><b>About</b>${a.bio ? `<p style="margin-top:8px;white-space:pre-line">${esc(a.bio)}</p>` : ""}${L.length ? `<div class="links">${L.map(([k, t]) => `<a href="${esc(links[k])}" rel="noopener nofollow" target="_blank">${t} ↗</a>`).join("")}</div>` : ""}</div>` : ""}
       <h2 id="songs">Songs</h2><div>${songs.map(trackRow).join("")}</div>
-      ${a.verified ? `<p class="mut" style="font-size:14px;margin-top:22px">${badge(true)} Kliva checked that ${esc(a.name)} controls both the composition and the master recording of every song here.</p>` : ""}`, { on: "catalog", wide: true }));
+      ${a.verified ? `<p class="mut" style="font-size:14px;margin-top:22px">${badge(true)} Kliva checked that ${esc(a.name)} controls both the composition and the master recording of every song here.</p>` : ""}`, { on: "catalog", wide: true, meta: artistMeta(a, songs, links) }));
   });
 
   // Admin: mark artists as verified after checking their rights paperwork.

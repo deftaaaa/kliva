@@ -1,0 +1,42 @@
+name: Nightly backup
+
+# Every night: download a fresh backup (database + licence signing key) from the live app,
+# encrypt it, and keep it as a workflow artifact for 30 days. Off-site copy in case the Fly
+# volume is lost. Restore steps: DEPLOY.md → "Restore from a backup".
+on:
+  schedule:
+    - cron: "0 19 * * *" # 02:00 WIB
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ vars.BASE_URL || 'https://kliva.fly.dev' }}
+      ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+      # The repo is public, so the file is encrypted. BACKUP_PASSPHRASE if set, else ADMIN_TOKEN.
+      PASS: ${{ secrets.BACKUP_PASSPHRASE || secrets.ADMIN_TOKEN }}
+    steps:
+      - name: Download backup
+        run: |
+          set -euo pipefail
+          test -n "$ADMIN_TOKEN" || { echo "ADMIN_TOKEN secret missing"; exit 1; }
+          for i in 1 2 3; do
+            curl -fsS --max-time 120 -H "x-admin-token: $ADMIN_TOKEN" "$BASE_URL/admin/backup" -o backup.tar.gz && break
+            echo "attempt $i failed, machine may be waking up"; sleep 20
+          done
+          tar -tzf backup.tar.gz | tee contents.txt
+          grep -q '^kliva.db$' contents.txt
+      - name: Encrypt
+        run: |
+          set -euo pipefail
+          name="kliva-backup-$(date -u +%Y-%m-%d)"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PASS -in backup.tar.gz -out "$name.tar.gz.enc"
+          rm backup.tar.gz
+          echo "NAME=$name" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.tar.gz.enc
+          retention-days: 30
+          if-no-files-found: error
