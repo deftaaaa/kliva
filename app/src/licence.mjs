@@ -8,6 +8,7 @@ import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import { config, TIERS } from "./config.mjs";
 import { newId } from "./db.mjs";
+import { AGREEMENT_VERSION, AGREEMENT_PATH } from "./agreement.mjs";
 
 let keys;
 export function signingKeys() {
@@ -46,12 +47,14 @@ export function issueLicence(db, orderId, extra = null) {
   const id = newId("KLV").replace("KLV_", "KLV-");
   const payload = JSON.stringify({
     v: 1, licence_id: id, order_id: o.id, issued_at: new Date().toISOString(),
-    licensor: "Kliva, on behalf of the rights holder", // GUESS: legal entity name TBD
+    licensor: config.business?.owner ? `${config.business.owner} (Kliva)` : "Kliva",
+    agreement: { version: AGREEMENT_VERSION, url: `${config.baseUrl}${AGREEMENT_PATH}` },
     song: { id: o.sid, title: o.title, artist: o.artist },
     rights: ["composition", "master recording"],
     licensee: { name: o.buyer_name, email: o.buyer_email, company: o.buyer_company || null },
     project: o.project || null,
     tier: o.tier, usage: tier.usage, term: tier.term, territory: "Worldwide",
+    usage_id: tier.usageId, term_id: tier.termId, excluded_id: tier.excludedId,
     exclusive: false, amount_idr: o.amount_idr,
     ...(extra ? { custom: extra } : {}),
   });
@@ -68,39 +71,49 @@ export function checkLicence(row) {
 
 const idr = (n) => "Rp " + n.toLocaleString("id-ID");
 
+// Certificate in Indonesian (UU 24/2009 Pasal 31), with English in grey under each heading.
 export async function licencePdf(row) {
   const L = JSON.parse(row.payload);
+  const t = TIERS[L.tier] || {};
   const verifyUrl = `${config.baseUrl}/verify/${L.licence_id}`;
   const qr = await QRCode.toBuffer(verifyUrl, { margin: 1, width: 300 });
-  const doc = new PDFDocument({ size: "A4", margin: 56, info: { Title: `Kliva licence ${L.licence_id}`, Author: "Kliva" } });
+  const doc = new PDFDocument({ size: "A4", margin: 56, info: { Title: `Sertifikat Lisensi Kliva ${L.licence_id}`, Author: "Kliva" } });
   const chunks = []; doc.on("data", (c) => chunks.push(c));
   const done = new Promise((r) => doc.on("end", () => r(Buffer.concat(chunks))));
 
   doc.font("Helvetica-Bold").fontSize(26).fillColor("#060609").text("kliva", 56, 56);
-  doc.font("Helvetica").fontSize(10).fillColor("#555").text("Music licence certificate", 56, 88);
+  doc.font("Helvetica").fontSize(10).fillColor("#555").text("Sertifikat Lisensi Musik  ·  Music licence certificate", 56, 88);
   doc.image(qr, 440, 50, { width: 100 });
-  doc.fontSize(8).text("Scan to verify", 440, 152, { width: 100, align: "center" });
+  doc.fontSize(8).text("Pindai untuk verifikasi", 440, 152, { width: 100, align: "center" });
 
-  doc.moveDown(4).fillColor("#060609").font("Helvetica-Bold").fontSize(16).text(`"${L.song.title}" by ${L.song.artist}`, 56, 190);
-  doc.font("Helvetica").fontSize(10).fillColor("#333").moveDown(0.3).text(`Licence ID: ${L.licence_id}`);
-  doc.text(`Issued: ${L.issued_at.slice(0, 10)}   ·   Order: ${L.order_id}`);
+  doc.fillColor("#060609").font("Helvetica-Bold").fontSize(16).text(`"${L.song.title}" oleh ${L.song.artist}`, 56, 190);
+  doc.font("Helvetica").fontSize(10).fillColor("#333").moveDown(0.3).text(`ID Lisensi: ${L.licence_id}`);
+  doc.text(`Tanggal terbit: ${L.issued_at.slice(0, 10)}   ·   Pesanan: ${L.order_id}`);
 
-  const row2 = (k, v) => { doc.moveDown(0.6).font("Helvetica-Bold").fillColor("#060609").text(k); doc.font("Helvetica").fillColor("#333").text(v); };
+  const row2 = (k, en, v) => {
+    doc.moveDown(0.6).font("Helvetica-Bold").fontSize(10).fillColor("#060609").text(k, { continued: Boolean(en) });
+    if (en) doc.font("Helvetica").fontSize(8).fillColor("#999").text(`   ${en}`);
+    doc.font("Helvetica").fontSize(10).fillColor("#333").text(v);
+  };
   doc.moveDown(1);
-  row2("Licensee", [L.licensee.name, L.licensee.company, L.licensee.email].filter(Boolean).join(" · "));
-  if (L.project) row2("Project", L.project);
-  if (L.custom) row2("Custom work", `${L.custom.description}${L.custom.deliverable_sha256 ? `\nDelivered file SHA-256: ${L.custom.deliverable_sha256}` : ""}`);
-  row2("Rights granted", `Both rights in the song, the ${L.rights.join(" and the ")}, non-exclusive.`);
-  row2(`Plan: ${TIERS[L.tier]?.name || L.tier}`, L.usage);
-  row2("Term", L.term);
-  row2("Territory", L.territory);
-  row2("Fee paid", idr(L.amount_idr));
-  row2("Not allowed", "Re-selling or sub-licensing the song on its own, registering it with Content ID, or using it in political or hateful content.");
+  row2("Pemberi Lisensi", "Licensor", L.licensor || "Kliva");
+  row2("Pemegang Lisensi", "Licensee", [L.licensee.name, L.licensee.company, L.licensee.email].filter(Boolean).join(" · "));
+  if (L.project) row2("Produksi", "Production", L.project);
+  if (L.custom) row2("Karya custom", "Custom work", `${L.custom.description}${L.custom.deliverable_sha256 ? `\nSHA-256 file hasil: ${L.custom.deliverable_sha256}` : ""}`);
+  row2("Hak yang diberikan", "Rights granted", "Lisensi sinkronisasi non-eksklusif atas Ciptaan (komposisi dan lirik) dan Fonogram (rekaman master) Lagu ini, untuk satu Produksi.");
+  row2(`Tier: ${t.name || L.tier}`, "Plan", L.usage_id || t.usageId || L.usage);
+  row2("Jangka waktu", "Term", L.term_id || t.termId || L.term);
+  if (L.excluded_id || t.excludedId) row2("Tidak termasuk", "Not included", L.excluded_id || t.excludedId);
+  row2("Wilayah", "Territory", "Seluruh dunia");
+  row2("Biaya", "Fee paid", idr(L.amount_idr));
+  row2("Dilarang", "Not allowed", "Menjual atau melisensikan ulang Lagu secara terpisah, mendaftarkannya ke Content ID, memakainya untuk melatih AI, atau dalam konten politik, SARA, atau yang melanggar hukum.");
 
-  doc.moveDown(1.5).fontSize(8).fillColor("#777")
-    .text("This draft licence text is a placeholder for the MVP and has not been reviewed by a lawyer.", { oblique: true });
+  const ag = L.agreement;
+  doc.moveDown(1.5).font("Helvetica").fontSize(8.5).fillColor("#444")
+    .text(ag ? `Lisensi ini tunduk pada Perjanjian Lisensi Sinkronisasi Kliva versi ${ag.version} yang disetujui Pemegang Lisensi saat pembelian, tersedia di ${ag.url}.`
+      : "Lisensi ini diterbitkan sebelum Perjanjian Lisensi versi 1.0 dan tunduk pada syarat yang berlaku saat pembelian.");
   doc.moveDown(0.8).font("Courier").fontSize(7).fillColor("#555")
-    .text(`Verify: ${verifyUrl}`).text(`Ed25519 signature: ${row.signature}`);
+    .text(`Verifikasi: ${verifyUrl}`).text(`Tanda tangan Ed25519: ${row.signature}`);
   doc.end();
   return done;
 }

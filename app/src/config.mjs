@@ -35,25 +35,35 @@ export const config = {
   artistShare: 0.7, // README: early partners get 70% for their first 12 months
 };
 
-// GUESS: prices in IDR per licence tier. Rafael to confirm. Website shows "$300 / $900" per song.
+// Licence tiers. Prices are still Rafael's to confirm. Indonesian scope (usageId, termId, excludedId)
+// follows Lampiran A of the buyer licence agreement (/lisensi, src/agreement.mjs).
 export const TIERS = {
   creator: {
     name: "Creator",
     priceIdr: 149_000,
-    usage: "Organic social media posts on the licensee's own channels (no paid ads).",
-    term: "Perpetual for content published within 12 months",
+    usage: "Organic content on the licensee's own social media and YouTube channels, one production (no paid ads).",
+    term: "Publish within 12 months; stays up on that channel for good",
+    usageId: "Konten organik di kanal media sosial dan YouTube milik Pemegang Lisensi sendiri, satu Produksi",
+    termId: "Masa Publikasi 12 bulan. Produksi boleh tetap tayang selamanya di kanal tersebut",
+    excludedId: "Iklan berbayar, boosting, konten untuk klien, TV, OOH",
   },
   business: {
     name: "Business",
     priceIdr: 1_490_000,
-    usage: "Organic and paid digital ads (social, YouTube, websites) for one brand.",
-    term: "12 months from issue date",
+    usage: "Organic content and paid digital ads (social, YouTube, websites) for one brand, one production and its cut-downs.",
+    term: "Publish within 12 months; paid ads run for 12 months from issue",
+    usageId: "Konten organik dan iklan digital berbayar (media sosial, YouTube, situs web) untuk satu merek, satu Produksi beserta versi potongnya",
+    termId: "Masa Publikasi 12 bulan. Organik: selamanya. Iklan berbayar: 12 bulan sejak tanggal terbit",
+    excludedId: "TV, radio, bioskop, OOH, in-store",
   },
   campaign: {
     name: "Campaign",
     priceIdr: 4_990_000,
-    usage: "One campaign across digital, OOH and in-store, for one brand. No TV broadcast.",
+    usage: "One campaign for one brand across digital, OOH (digital billboards) and in-store. No TV broadcast.",
     term: "12 months from issue date",
+    usageId: "Satu kampanye untuk satu merek di kanal digital, OOH (billboard digital), dan in-store",
+    termId: "12 bulan sejak tanggal terbit",
+    excludedId: "Siaran TV terestrial, bioskop, jingle merek",
   },
 };
 

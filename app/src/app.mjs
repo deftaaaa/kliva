@@ -7,6 +7,7 @@ import { newId, getSong, liveSongs } from "./db.mjs";
 import { search } from "./search.mjs";
 import { mountPortal, shell, artistForUser } from "./portal.mjs";
 import { mountMusic } from "./music.mjs";
+import { mountAgreement, AGREEMENT_PATH, AGREEMENT_VERSION } from "./agreement.mjs";
 import { makeUpload, checkImage } from "./uploads.mjs";
 import { isAdmin } from "./auth.mjs";
 import { sendEmail, mails } from "./mailer.mjs";
@@ -31,6 +32,7 @@ export function createApp(db, deps = {}) {
   app.use("/media", express.static(uploadDir, { fallthrough: false, maxAge: "1d", setHeaders: (r) => r.set("X-Content-Type-Options", "nosniff") }));
   mountPortal(app, db, deps, upload);
   mountMusic(app, db, deps); // accounts, dashboard, catalog (sets req.user)
+  mountAgreement(app);
   const custom = mountCustom(app, db, deps); // chat + custom requests (/requests)
   app.locals.custom = custom;
 
@@ -116,7 +118,8 @@ export function createApp(db, deps = {}) {
       <label>Email (we send the licence here)<input name="email" type="email" required value="${esc(v.email)}"></label>
       <label>Company or brand (optional, shown on the licence)<input name="company" maxlength="120" value="${esc(v.company)}"></label>
       <label>Project (optional)<input name="project" maxlength="200" placeholder="e.g. Ramadan TikTok campaign" value="${esc(v.project)}"></label>
-      <p class="mut" style="font-size:13px">By paying you agree to the <a href="/syarat">Terms</a> and <a href="/refund">Refund policy</a>. Prices in IDR.</p>
+      <label class="chk"><input type="checkbox" name="agree" value="1" required ${v.agree ? "checked" : ""}> I agree to the <a href="${AGREEMENT_PATH}" target="_blank">Kliva Licence Agreement v${AGREEMENT_VERSION}</a> (Perjanjian Lisensi), the <a href="/syarat" target="_blank">Terms</a> and the <a href="/refund" target="_blank">Refund policy</a>.</label>
+      <p class="mut" style="font-size:13px">Prices in IDR. The agreement is in Indonesian; the Indonesian text is the binding one.</p>
       <button class="btn" type="submit">Continue to payment</button>
       <p class="mut" style="font-size:13px">Payment by ${providerName() === "midtrans" ? "Midtrans (QRIS, GoPay, virtual account)" : "test mode, no real money"}.</p>
     </form>`);
@@ -130,7 +133,8 @@ export function createApp(db, deps = {}) {
     if (!song || song.status !== "live") return res.status(404).send(notFound("Song"));
     const v = { tier: clean(req.body.tier, 20), name: clean(req.body.name, 100), email: clean(req.body.email, 200).toLowerCase(), company: clean(req.body.company, 120), project: clean(req.body.project, 200) };
     const tier = TIERS[v.tier];
-    const err = !tier ? "Pick a plan." : !v.name ? "Your name is required." : !EMAIL.test(v.email) ? "Please enter a valid email." : "";
+    v.agree = req.body.agree === "1";
+    const err = !tier ? "Pick a plan." : !v.name ? "Your name is required." : !EMAIL.test(v.email) ? "Please enter a valid email." : !v.agree ? "Please agree to the licence agreement." : "";
     if (err) return res.status(400).send(checkoutForm(song, err, v));
     const order = { id: newId("ord"), amount_idr: tier.priceIdr, buyer_name: v.name, buyer_email: v.email };
     db.prepare(`INSERT INTO orders (id, song_id, tier, amount_idr, artist_share_idr, buyer_name, buyer_email, buyer_company, project, provider, user_id)
@@ -246,7 +250,8 @@ export function createApp(db, deps = {}) {
     const songs = db.prepare("SELECT s.*, a.name AS artist, a.email FROM songs s JOIN artists a ON a.id = s.artist_id WHERE s.status = 'pending' ORDER BY s.created_at").all();
     const orders = db.prepare("SELECT o.*, s.title FROM orders o JOIN songs s ON s.id = o.song_id ORDER BY o.created_at DESC LIMIT 50").all();
     const tok = esc(req.query.token);
-    res.send(page("Admin", `<p><a href="/admin/payouts?token=${tok}">Artist payouts →</a> · <a href="/admin/artists?token=${tok}">Verify artists →</a> · <a href="/admin/requests?token=${tok}">Custom requests and disputes →</a></p><h1>Songs waiting for review (${songs.length})</h1>
+    res.send(page("Admin", `<p class="mut" style="font-size:14px">Search: ${config.xaiKey ? `AI (Grok, ${esc(config.grokModel)})` : "keyword fallback. Add the GitHub secret XAI_API_KEY and redeploy to turn on AI search."} · Email: ${process.env.RESEND_API_KEY ? "on" : "off (RESEND_API_KEY)"}</p>
+      <p><a href="/admin/payouts?token=${tok}">Artist payouts →</a> · <a href="/admin/artists?token=${tok}">Verify artists →</a> · <a href="/admin/requests?token=${tok}">Custom requests and disputes →</a></p><h1>Songs waiting for review (${songs.length})</h1>
       ${songs.map((s) => `<div class="card"><b>${esc(s.title)}</b> · ${esc(s.artist)} &lt;${esc(s.email)}&gt;<br>
         ${s.cover_file ? `<img src="/media/${esc(s.cover_file)}" alt="" width="72" height="72" style="float:right;border-radius:10px;object-fit:cover">` : ""}
         <span class="mut">${esc(s.genre || "")} ${esc(s.mood || "")} ${s.bpm || ""} BPM · performed by ${esc(s.performer || "")} · written by ${esc(s.composer || "")}${s.producer ? ` · produced by ${esc(s.producer)}` : ""}</span> ${JSON.parse(s.tags).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}
