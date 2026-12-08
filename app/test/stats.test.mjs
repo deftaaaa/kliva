@@ -60,7 +60,7 @@ test("views and plays count once per visitor per day; bots and the artist don't 
 
 test("stats page shows views, plays, saves, licences and revenue per song", async () => {
   // A licence, paid through the mock gateway.
-  const co = await req(`/checkout/${songId}`, { method: "POST", body: { tier: "creator", name: "Budi", email: "budi@example.com" } });
+  const co = await req(`/checkout/${songId}`, { method: "POST", body: { tier: "creator", name: "Budi", email: "budi@example.com", agree: "1" } });
   await req(co.headers.get("location"), { method: "POST" });
   // Saves come from the favourites feature's table when it exists.
   db.exec(`CREATE TABLE IF NOT EXISTS collection_songs (collection_id TEXT, song_id TEXT, user_id TEXT, added_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (collection_id, song_id))`);
